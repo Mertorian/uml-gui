@@ -2,7 +2,7 @@
   "name": "uml-gui",
   "displayName": "UML GUI — PlantUML Layout Editor",
   "description": "Drag PlantUML boxes into place. Positions are saved as PlantUML comments, so files stay valid everywhere; export with real PlantUML styling.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "mertorian",
   "license": "MIT",
   "icon": "images/icon.png",

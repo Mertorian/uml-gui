@@ -6,7 +6,7 @@ Write PlantUML, then **drag the boxes into place** yourself. The arrangement is 
 ```plantuml
 ' ── layout (UML GUI · drag boxes in the GUI to update; PlantUML ignores these) ──
 ' @pos Customer 120 240
-' @path "Customer->Order#0" 300,180 300,260
+' @path Customer->Order 300,180 300,260
 @enduml
 ```
 
@@ -22,6 +22,26 @@ vscode/    VS Code / VSCodium extension (canvas beside the normal text editor)
 cli/       `umlgui render` for CI, docs pipelines, Makefiles …
 scripts/   build.js (bundles core into every host) · gen-metrics.js (font metrics)
 ```
+
+## Install
+
+**VSCodium, Cursor, Windsurf, Gitpod, Theia** (anything using [Open VSX](https://open-vsx.org/extension/mertorian/uml-gui)):
+search **UML GUI** in the Extensions panel, or run:
+
+```bash
+codium --install-extension mertorian.uml-gui
+```
+
+**VS Code:** UML GUI isn't on Microsoft's Marketplace, so install it from the `.vsix` file:
+
+1. Download `uml-gui-<version>.vsix` from the [latest release](https://github.com/Mertorian/uml-gui/releases/latest).
+2. In VS Code, open the Command Palette (`Ctrl+Shift+P`), run **Extensions: Install from VSIX…** and pick
+   the file. Or from a terminal:
+   ```bash
+   code --install-extension uml-gui-<version>.vsix
+   ```
+
+VS Code won't auto-update a VSIX install, so grab the new file from Releases when a new version comes out.
 
 ## Build
 

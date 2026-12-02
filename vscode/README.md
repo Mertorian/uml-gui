@@ -5,8 +5,28 @@ file as comments PlantUML ignores, so the file keeps working everywhere:
 
 ```plantuml
 ' @pos Customer 120 240
-' @path "Customer->Order#0" 300,180 300,260
+' @path Customer->Order 300,180 300,260
 ```
+
+## Install
+
+**VSCodium, Cursor, Windsurf, Gitpod, Theia** (anything using [Open VSX](https://open-vsx.org/extension/mertorian/uml-gui)):
+search **UML GUI** in the Extensions panel, or run:
+
+```bash
+codium --install-extension mertorian.uml-gui
+```
+
+**VS Code:** UML GUI isn't on Microsoft's Marketplace, so install it from the `.vsix` file:
+
+1. Download `uml-gui-<version>.vsix` from the [latest release](https://github.com/Mertorian/uml-gui/releases/latest).
+2. In VS Code, open the Command Palette (`Ctrl+Shift+P`), run **Extensions: Install from VSIX…** and pick
+   the file. Or from a terminal:
+   ```bash
+   code --install-extension uml-gui-<version>.vsix
+   ```
+
+VS Code won't auto-update a VSIX install, so grab the new file from Releases when a new version comes out.
 
 ## Use
 

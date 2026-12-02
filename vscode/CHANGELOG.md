@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+- README: install instructions for VSCodium and other Open VSX editors, and for VS Code (install the
+  `.vsix` from GitHub Releases).
+- README: the layout example uses the current arrow-key format (`Customer->Order`).
+
 ## 0.2.0
 
 ### Includes and the preprocessor
