@@ -1,0 +1,17 @@
+@startuml
+left to right direction
+actor Customer
+actor "Bank Staff" as Staff
+actor :Auditor: as Aud
+rectangle ATM {
+  usecase (Withdraw cash) as UC1
+  usecase "Check balance" as UC2
+  (Authenticate)
+}
+Customer --> UC1
+Customer --> UC2
+UC1 ..> (Authenticate) : <<include>>
+UC2 ..> (Authenticate) : <<include>>
+Staff --> (Refill)
+:Auditor: --> UC2
+@enduml

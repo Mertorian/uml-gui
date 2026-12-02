@@ -1,0 +1,52 @@
+/* Webview chrome: follows the VS Code theme via its CSS variables. */
+:root {
+  --canvas: var(--vscode-editor-background);
+  --grid-2: color-mix(in srgb, var(--vscode-editor-foreground) 12%, transparent);
+  --accent: var(--vscode-focusBorder, #2f6feb);
+  --accent-soft: color-mix(in srgb, var(--vscode-focusBorder, #2f6feb) 16%, transparent);
+}
+html, body { height: 100%; margin: 0; padding: 0; }
+body {
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family); font-size: var(--vscode-font-size, 13px);
+}
+.toolbar {
+  display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap;
+  padding: 6px 8px; border-bottom: 1px solid var(--vscode-panel-border, transparent);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
+}
+.toolbar .sep { width: 1px; height: 18px; background: var(--vscode-panel-border, #8884); margin: 0 4px; }
+.grow { flex: 1; }
+button {
+  font: inherit; font-size: 12px; height: 24px; padding: 0 9px; cursor: pointer;
+  color: var(--vscode-button-secondaryForeground, var(--vscode-foreground));
+  background: var(--vscode-button-secondaryBackground, transparent);
+  border: 1px solid var(--vscode-button-border, transparent); border-radius: 3px; white-space: nowrap;
+}
+button:hover { background: var(--vscode-button-secondaryHoverBackground, var(--vscode-toolbar-hoverBackground)); }
+button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 1px; }
+button.primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+button.primary:hover { background: var(--vscode-button-hoverBackground); }
+button.icon { width: 24px; padding: 0; font-size: 15px; line-height: 1; }
+button.zl { min-width: 50px; font-variant-numeric: tabular-nums; }
+button.toggle[aria-pressed="true"] {
+  background: var(--vscode-inputOption-activeBackground, var(--accent-soft));
+  border-color: var(--vscode-inputOption-activeBorder, var(--accent));
+  color: var(--vscode-inputOption-activeForeground, inherit);
+}
+#canvas { flex: 1; min-height: 0; }
+#styled { flex: 1; min-height: 0; overflow: auto; position: relative; background: #fff; }
+#styled-inner { padding: 24px; display: grid; place-items: start center; }
+#styled-inner img { max-width: none; }
+#styled-msg { position: sticky; bottom: 0; left: 0; padding: 4px 10px; font-size: 12px; color: #6a737d; background: #fffd; }
+#styled-msg:empty { display: none; }
+[hidden] { display: none !important; }
+.status {
+  display: flex; gap: 12px; align-items: center; flex: none; height: 22px; padding: 0 10px; font-size: 11.5px;
+  color: var(--vscode-descriptionForeground); border-top: 1px solid var(--vscode-panel-border, transparent);
+  white-space: nowrap; overflow: hidden;
+}
+.status .warn { color: var(--vscode-editorWarning-foreground); cursor: help; }
+@media (max-width: 520px) { .status .hint { display: none; } }

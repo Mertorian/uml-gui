@@ -1,0 +1,27 @@
+@startuml
+class A
+class B
+class C
+class D
+A <|-- B
+A <|.. C
+A *-- D : owns
+A o-- "0..*" B : pool
+B "1" --> "many" C : uses
+C ..> D
+D -- A
+D .. B
+B #-- C
+B x-- D
+C +-- D
+A }-- C
+C -[#red]-> D : red
+C -[hidden]- A
+A -up-> D
+B -left-> A
+A --> A : self
+B --> C : first
+B --> C : second
+B --> C
+B --> C
+@enduml

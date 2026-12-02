@@ -1,0 +1,33 @@
+@startuml
+abstract class Shape {
+  #name : String
+  {static} -count : int
+  {abstract} +area() : double
+  +toString() : String
+}
+abstract Animal
+interface Drawable
+interface "Very Long Interface" as VLI
+enum Color {
+  RED
+  GREEN
+  BLUE
+}
+annotation Deprecated
+entity Customer
+struct Point
+exception NotFound
+class Repository<T> {
+  +find(id : long) : T
+}
+class Circle extends Shape implements Drawable, VLI
+class Box <<Entity>> #LightBlue {
+  -w : int
+  --
+  +volume() : int
+  ==
+  +debug()
+}
+class Empty {}
+Shape : +move(dx : int, dy : int)
+@enduml

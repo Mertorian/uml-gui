@@ -1,0 +1,123 @@
+<!doctype html><meta charset="utf-8"><title>bench</title>
+<link rel="stylesheet" href="/web/vendor/fonts.css"><link rel="stylesheet" href="/web/css/canvas.css">
+<style>:root{--canvas:#fff;--grid-2:#ddd;--accent:#2f6feb;--accent-soft:#2f6feb22}body{margin:0}#c{width:100vw;height:100vh}</style>
+<div id="c" class="uml-canvas"><svg id="s" class="uml-stage" tabindex="0"></svg></div>
+<script src="/web/vendor/umlcore.js"></script><script src="/web/js/canvas.js"></script>
+<script>
+// the previous approach: rebuild the whole scene markup on every move
+window.benchOld = async () => {
+  const src = await (await fetch('/stress.puml')).text();
+  const m = U.parse(src), l = U.layoutFor(m);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('style', 'position:fixed;inset:0;width:100vw;height:100vh');
+  document.body.appendChild(svg);
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); svg.appendChild(g);
+  const id = m.nodes[40].id, p0 = { ...l.pos.get(id) };
+  const frames = [];
+  for (let i = 1; i <= 40; i++) {
+    const t0 = performance.now();
+    l.pos.set(id, { x: p0.x + i * 3, y: p0.y + i * 2 });
+    g.innerHTML = U.renderScene(m, l.sizes, l.pos, l.paths, { theme: 'light', selNodes: new Set([id]) }).svg;
+    g.firstChild.getBBox(); document.body.offsetWidth;
+    frames.push(performance.now() - t0);
+  }
+  svg.remove();
+  frames.sort((a, b) => a - b);
+  return { medianFrame: +frames[20].toFixed(1), p90Frame: +frames[36].toFixed(1) };
+};
+window.bench = async () => {
+  const src = await (await fetch('/stress.puml')).text();
+  document.getElementById('s').replaceChildren();
+  const cv = U.createCanvas({ wrap: document.getElementById('c'), stage: document.getElementById('s') });
+  let t = performance.now(); cv.setCode(src, { fit: true }); const load = performance.now() - t;
+  await new Promise((r) => setTimeout(r, 50));
+  const st = document.getElementById('s');
+  const el = [...st.querySelectorAll('.node')].find((n) => { const b = n.getBoundingClientRect(); return b.left > 100 && b.top > 100 && b.right < innerWidth - 100 && b.bottom < innerHeight - 100; });
+  const b = el.getBoundingClientRect(); const x = b.left + b.width / 2, y = b.top + 8;
+  const pe = (type, X, Y, buttons) => new PointerEvent(type, { clientX: X, clientY: Y, button: 0, buttons, pointerId: 3, bubbles: true, cancelable: true, pointerType: 'mouse' });
+  const tf0 = el.getAttribute('transform');
+  const edgesBefore = new Map([...st.querySelectorAll('.edge')].map((e) => [e, e.innerHTML]));
+  document.elementFromPoint(x, y).dispatchEvent(pe('pointerdown', x, y, 1));
+  const frames = [];
+  for (let i = 1; i <= 40; i++) {
+    const t0 = performance.now();
+    st.dispatchEvent(pe('pointermove', x + i * 3, y + i * 2, 1));
+    if (cv._flush) cv._flush();                 // run a batched frame now (new renderer)
+    st.querySelector('.node').getBBox();         // force style + layout so DOM cost is included
+    document.body.offsetWidth;
+    frames.push(performance.now() - t0);
+
+  }
+  const tf1 = el.getAttribute('transform');
+  // consistency: a full redraw right now must not need to change anything
+  const mutations = [];
+  const mo = new MutationObserver((list) => mutations.push(...list));
+  mo.observe(st, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true });
+  cv.redraw();
+  await Promise.resolve();
+  mutations.push(...mo.takeRecords()); mo.disconnect();
+  const real = mutations.filter((m) => !(m.target.closest && m.target.closest('.uml-minimap')));
+  const fullRedrawMutations = real.map((m) => m.type + ':' + (m.attributeName || '') + ':' + (m.target.getAttribute && (m.target.getAttribute('class') || m.target.tagName)) + (m.type === 'attributes' ? ' old=' + m.oldValue : ''));
+  const edgesChanged = [...edgesBefore].filter(([e, h]) => e.innerHTML !== h).length;
+  let committed = null;
+  const tDrop = performance.now();
+  st.dispatchEvent(pe('pointerup', x + 120, y + 80, 0));
+  st.querySelector('.node').getBBox(); document.body.offsetWidth;
+  const dropMs = +(performance.now() - tDrop).toFixed(1);
+  committed = cv.code.split('\n').filter((l) => /^' @pos/.test(l)).length;
+  // after the fast commit, re-parsing the saved code from scratch must change nothing on screen
+  const mo2 = new MutationObserver(() => {});
+  mo2.observe(st, { subtree: true, childList: true, attributes: true, characterData: true });
+  cv.setCode(cv.code, { force: true });
+  const afterDropDrift = mo2.takeRecords().filter((m) => !(m.target.closest && m.target.closest('.uml-minimap')) && !(m.type === 'attributes' && m.target.parentNode === st)).length;
+  mo2.disconnect();
+  frames.sort((a, b) => a - b);
+  return { load: Math.round(load), medianFrame: +frames[20].toFixed(1), p90Frame: +frames[36].toFixed(1), nodes: st.querySelectorAll('.node').length, moved: tf0 !== tf1, tf0, tf1, edgesChanged, edgesTotal: edgesBefore.size, pinnedAfterDrop: committed, fullRedrawMutations, dropMs, afterDropDrift };
+};
+</script>
+<script>
+window.functional = async () => {
+  const st = document.getElementById('s'); st.replaceChildren();
+  const src = await (await fetch('/stress.puml')).text();
+  let committed = null;
+  const cv = U.createCanvas({ wrap: document.getElementById('c'), stage: st, onCommit: (c) => { committed = c; } });
+  cv.setCode(src, { fit: true });
+  await new Promise((r) => setTimeout(r, 50));
+  const pe = (type, X, Y, buttons, o = {}) => new PointerEvent(type, { clientX: X, clientY: Y, button: 0, buttons, pointerId: 5, bubbles: true, cancelable: true, pointerType: 'mouse', ...o });
+  const out = {};
+  // 1) drag the middle of an arrow -> bend point
+  const midOf = (p) => { const m = p.getPointAtLength(p.getTotalLength() / 2), c = p.getScreenCTM(); return [m.x * c.a + c.e, m.y * c.d + c.f]; };
+  const pick = () => [...st.querySelectorAll('.edge .hit')].find((p) => {
+    if (p.getTotalLength() * p.getScreenCTM().a < 40) return false;
+    const [mx, my] = midOf(p);
+    if (mx < 80 || mx > innerWidth - 80 || my < 80 || my > innerHeight - 80) return false;
+    const t = document.elementFromPoint(mx, my);
+    return t && t.closest('.edge') === p.parentNode;   // not covered by a box
+  });
+  let hit = pick();
+  for (let z = 0; !hit && z < 6; z++) { cv.zoomBy(1.6); hit = pick(); }
+  const len = hit.getTotalLength(), mid = hit.getPointAtLength(len / 2), ctm = hit.getScreenCTM();
+  const x = mid.x * ctm.a + ctm.e, y = mid.y * ctm.d + ctm.f;
+  const target = document.elementFromPoint(x, y);
+  out.grabbedEdge = !!target.closest('.edge');
+  target.dispatchEvent(pe('pointerdown', x, y, 1));
+  for (let i = 1; i <= 5; i++) { st.dispatchEvent(pe('pointermove', x + i * 6, y + i * 6, 1)); cv._flush(); }
+  out.handleShown = st.querySelectorAll('.wp').length >= 1;
+  st.dispatchEvent(pe('pointerup', x + 30, y + 30, 0));
+  out.bendSaved = !!committed && /' @path /.test(committed);
+  // 2) shift-drag marquee on empty space selects boxes
+  committed = null;
+  const r = st.getBoundingClientRect();
+  st.dispatchEvent(pe('pointerdown', r.left + 5, r.top + 5, 1, { shiftKey: true }));
+  st.dispatchEvent(pe('pointermove', r.right - 5, r.bottom - 5, 1, { shiftKey: true }));
+  st.dispatchEvent(pe('pointerup', r.right - 5, r.bottom - 5, 0, { shiftKey: true }));
+  out.marqueeSelected = st.querySelectorAll('.node.sel').length;
+  // 3) Escape clears
+  st.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  out.afterEscape = st.querySelectorAll('.node.sel').length;
+  // 4) code edit after all that: a full redraw needs no DOM work beyond the edit
+  cv.setCode(committed || cv.code);
+  out.nodesInDom = st.querySelectorAll('.node').length;
+  return out;
+};
+</script>

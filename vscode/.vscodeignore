@@ -1,0 +1,5 @@
+node_modules/**
+**/*.map
+*.vsix
+images/icon.svg
+**/.eslintrc*

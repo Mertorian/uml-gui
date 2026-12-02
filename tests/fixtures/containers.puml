@@ -1,0 +1,30 @@
+@startuml
+package "Frontend" {
+  component "Web App" as Web
+  component Mobile
+}
+node "API Server" {
+  package core {
+    component Gateway
+    component Auth
+  }
+  component Orders
+}
+cloud Internet {
+  component CDN
+}
+database "Postgres" as DB
+queue Bus
+folder Config
+artifact App.jar
+Web --> Gateway
+Mobile --> Gateway
+CDN --> Web
+Gateway --> Auth
+Gateway --> Orders
+Orders --> DB
+Auth --> DB
+Orders ..> Bus
+Orders --> Config
+"API Server" --> Internet
+@enduml

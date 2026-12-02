@@ -1,0 +1,75 @@
+@startuml
+title Online Shop
+
+package "Domain" {
+  abstract class User {
+    -id : UUID
+    #email : String
+    +login(password : String) : bool
+    {abstract} +role() : String
+  }
+
+  class Customer {
+    -address : Doener
+    +placeOrder(cart : Cart) : Order
+  }
+
+  class Admin {
+    +role() : String
+    +ban(user : User)
+  }
+
+  class Order {
+    -id : UUID
+    -status : OrderStatus
+    +total() : Money
+  }
+
+  class OrderLine {
+    -qty : int
+    -price : Money
+  }
+
+  enum OrderStatus {
+    NEW
+    PAID
+    SHIPPED
+    CANCELLED
+  }
+}
+
+package "Catalog" {
+  class Product {
+    -sku : String
+    -name : String
+    -price : Money
+  }
+  interface Searchable {
+    +search(q : String) : List<Product>
+  }
+}
+
+User <|-- Customer
+User <|-- Admin
+Customer "1" --> "*" Order : places
+Order *-- "1..*" OrderLine
+OrderLine --> Product
+Order ..> OrderStatus
+Product ..|> Searchable
+
+note right of Order
+  Totals are computed
+  from order lines
+end note
+
+' ── layout (UML GUI · drag boxes in the GUI to update; PlantUML ignores these) ──
+' @pos User -90 -112
+' @pos Customer -460 -130
+' @pos Admin -90 72
+' @pos Order -466 37
+' @pos OrderLine -498 294
+' @pos OrderStatus -307 303
+' @pos Product -593 514
+' @pos Searchable -345 520
+' @pos note@Order -198 245
+@enduml

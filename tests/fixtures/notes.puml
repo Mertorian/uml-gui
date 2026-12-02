@@ -1,0 +1,17 @@
+@startuml
+class Order
+class Invoice
+note right of Order : single line
+note left of Order
+  multi
+  line
+end note
+note "floating" as N1
+note as N2
+  floating
+  multi
+end note
+N1 .. Invoice
+N2 .. Order
+note bottom of Invoice #pink : coloured
+@enduml

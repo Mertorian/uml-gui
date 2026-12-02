@@ -1,0 +1,25 @@
+@startuml
+!theme plain
+title My Diagram
+skinparam class {
+  BackgroundColor White
+  BorderColor Black
+}
+skinparam shadowing false
+<style>
+  classDiagram { FontSize 12 }
+</style>
+hide empty members
+hide circle
+/' a block
+   comment '/
+' a line comment
+together {
+  class Left
+  class Right
+}
+legend
+  some legend
+endlegend
+Left --> Right
+@enduml

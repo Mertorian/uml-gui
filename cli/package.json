@@ -1,0 +1,33 @@
+{
+  "name": "umlgui",
+  "version": "0.1.0",
+  "description": "Render PlantUML files with the layout saved by UML GUI (' @pos comments) — with real PlantUML styling or the UML GUI renderer.",
+  "bin": {
+    "umlgui": "bin/umlgui.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.0"
+  },
+  "optionalDependencies": {
+    "@resvg/resvg-js": "^2.6.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Mertorian/uml-gui.git",
+    "directory": "cli"
+  },
+  "bugs": {
+    "url": "https://github.com/Mertorian/uml-gui/issues"
+  },
+  "homepage": "https://github.com/Mertorian/uml-gui#readme"
+}

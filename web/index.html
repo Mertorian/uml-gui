@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UML GUI</title>
+  <link rel="stylesheet" href="vendor/fonts.css">
+  <link rel="stylesheet" href="css/canvas.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><rect x="1.5" y="2" width="8" height="6" rx="1.5"/><rect x="10.5" y="12" width="8" height="6" rx="1.5"/><path d="M5.5 8v6h5" fill="none"/></svg>
+      <span>UML GUI</span>
+    </div>
+    <div class="file"><span id="file-name">diagram.puml</span></div>
+
+    <div class="tools">
+      <select id="examples" title="Load an example"><option value="">Examples…</option></select>
+      <button id="btn-open" title="Open .puml (Ctrl+O)">Open</button>
+      <button id="btn-save" title="Save .puml (Ctrl+S)">Save</button>
+      <span class="sep"></span>
+      <button id="btn-undo" class="icon" title="Undo layout change (Ctrl+Z)"><svg viewBox="0 0 16 16"><path d="M5 3 2 6l3 3M2.5 6H10a4 4 0 0 1 0 8H7"/></svg></button>
+      <button id="btn-redo" class="icon" title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 16 16"><path d="m11 3 3 3-3 3M13.5 6H6a4 4 0 0 0 0 8h3"/></svg></button>
+      <button id="btn-auto" title="Forget manual positions and auto-arrange">Auto-layout</button>
+      <button id="btn-snap" class="toggle" title="Snap to 10px grid (hold Alt to move freely)">Snap</button>
+      <button id="btn-wheel" title="What the mouse wheel does (Ctrl+wheel always zooms)">Wheel: scroll</button>
+      <span class="sep"></span>
+      <div class="zoom">
+        <button id="btn-zout" class="icon" title="Zoom out"><svg viewBox="0 0 16 16"><path d="M3 8h10"/></svg></button>
+        <button id="zoom-label" class="zl" title="Reset to 100%">100%</button>
+        <button id="btn-zin" class="icon" title="Zoom in"><svg viewBox="0 0 16 16"><path d="M3 8h10M8 3v10"/></svg></button>
+      </div>
+      <button id="btn-fit" title="Fit diagram (F)">Fit</button>
+      <span class="sep"></span>
+      <button id="btn-copy" title="Copy PlantUML to clipboard">Copy code</button>
+      <button id="btn-svg" class="primary" title="Export SVG">SVG</button>
+      <button id="btn-png" class="primary" title="Export PNG (2×)">PNG</button>
+      <button id="btn-theme" class="icon" title="Theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11A5.5 5.5 0 0 0 8 2.5z" class="fill"/></svg></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="left">
+      <div id="editor" class="editor">
+        <div class="gutter"><div></div></div>
+        <div class="code">
+          <pre aria-hidden="true"></pre>
+          <textarea spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="PlantUML source"></textarea>
+        </div>
+      </div>
+      <footer class="status">
+        <span id="st-count"></span>
+        <span id="st-layout"></span>
+        <button id="st-warn" class="warn" hidden></button>
+      </footer>
+    </section>
+    <div id="splitter" role="separator" aria-orientation="vertical"></div>
+    <section id="canvas" class="uml-canvas">
+      <svg id="stage" class="uml-stage" tabindex="0" aria-label="Diagram canvas"></svg>
+      <div id="empty" hidden>Write some PlantUML on the left — e.g. <code>A --&gt; B</code></div>
+      <div class="hint">
+        <b>Drag</b> boxes &amp; packages · <b>Drag a line</b> to bend it · <b>Right-drag</b> / <b>Space-drag</b> to pan ·
+        <b>Wheel</b> scroll · <b>Ctrl+wheel</b> zoom · <b>Shift-drag</b> to select · <b>Alt</b> = no snap
+      </div>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <input type="file" id="file-input" accept=".puml,.plantuml,.pu,.uml,.txt,.wsd,.iuml" hidden>
+
+  <script src="vendor/umlcore.js"></script>
+  <script src="js/canvas.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/examples.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
