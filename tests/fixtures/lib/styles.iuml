@@ -1,0 +1,2 @@
+!define ENTITY(name) class name <<Entity>>
+!$owner = "Billing"

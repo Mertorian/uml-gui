@@ -40,7 +40,7 @@
     onReveal(ln) { jumpToLine(ln); },
     onZoom(k) { $('#zoom-label').textContent = Math.round(k * 100) + '%'; },
     onStatus(s) {
-      editor.setErrors(s.errors);
+      editor.setErrors(s.errors.filter((e) => e.line != null));
       $('#st-count').textContent = `${s.nodes} element${s.nodes === 1 ? '' : 's'} · ${s.edges} relations`;
       const ln = layoutNote(s);
       $('#st-layout').textContent = ln.text;
@@ -48,9 +48,11 @@
       $('#st-layout').classList.toggle('attn', !!(s.orphans && s.orphans.length));
       const w = $('#st-warn');
       w.hidden = !s.errors.length;
-      w.textContent = `${s.errors.length} ignored line${s.errors.length === 1 ? '' : 's'}`;
-      w.title = s.errors.map((e) => `line ${e.line}: ${e.msg}`).join('\n');
-      w.onclick = () => jumpToLine(s.errors[0].line);
+      const incWarn = s.includes ? s.includes.warnings : [];
+      w.hidden = !s.errors.length && !incWarn.length;
+      w.textContent = [s.errors.length ? `${s.errors.length} ignored line${s.errors.length === 1 ? '' : 's'}` : '', incWarn.length ? `${incWarn.length} include issue${incWarn.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+      w.title = [...s.errors.map((e) => `line ${e.line}: ${e.msg}`), ...incWarn.map((x) => `line ${x.line}: ${x.msg}${x.unresolved ? ' (the web app can\'t read other files; use VS Code or the CLI)' : ''}`)].join('\n');
+      w.onclick = () => { const first = s.errors[0] || incWarn[0]; if (first && first.line) jumpToLine(first.line); };
       $('#empty').hidden = s.total > 0;
     },
   });
@@ -61,7 +63,7 @@
     H.code = v;
     store.set('code', v);
     clearTimeout(parseTimer);
-    parseTimer = setTimeout(() => canvas.setCode(H.code), 140);
+    parseTimer = setTimeout(() => canvas.setCode(H.code, { expanded: expandInBrowser(H.code) }), 140);
   });
   const syncFromCursor = () => {
     const ln = editor.cursorLine();
@@ -74,7 +76,7 @@
     H.code = code;
     editor.setValue(code);
     store.set('code', code);
-    if (render) canvas.setCode(code, { fit });
+    if (render) canvas.setCode(code, { fit, expanded: expandInBrowser(code) });
   }
   function jumpToLine(ln) {
     const ta = editor.ta;
@@ -84,6 +86,11 @@
     editor.highlightLine(ln, true);
     ta.focus({ preventScroll: true });
     ta.setSelectionRange(off, off + (lines[ln - 1] || '').length);
+  }
+
+  // !define / !$vars work in the browser; !include can't (no file access) and shows as a warning
+  function expandInBrowser(code) {
+    return U.needsPreprocess(code) ? U.preprocess(code, { read: () => null }) : null;
   }
 
   // ---------- history (for canvas edits; the textarea keeps its own undo) ----------

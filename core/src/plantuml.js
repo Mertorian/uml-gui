@@ -6,7 +6,7 @@
  * then move each entity to its saved ' @pos, stretch packages around their contents and
  * re-route the arrows (rigidly carrying arrow heads, labels and multiplicities along).
  *
- *   U.applyLayoutToPlantumlSvg(svgText, pumlSource, { DOMParser, XMLSerializer }) -> svgText
+ *   U.applyLayoutToPlantumlSvg(svgText, pumlSource, { DOMParser, XMLSerializer }, expanded?) -> { svg, report }
  */
 (function (U) {
   'use strict';
@@ -180,8 +180,8 @@
   }
 
   // ---------- main ----------
-  function applyLayoutToPlantumlSvg(svgText, source, env) {
-    const model = U.parse(source);
+  function applyLayoutToPlantumlSvg(svgText, source, env, expanded) {
+    const model = U.parseDiagram(source, expanded);
     const report = { moved: 0, links: 0, unmatched: [] };
     if (!Object.keys(model.layout.pos).length) return { svg: svgText, report: { ...report, note: 'no @pos lines — nothing to do' } };
 

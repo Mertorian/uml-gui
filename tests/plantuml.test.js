@@ -3,14 +3,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { DOMParser, XMLSerializer } = require('@xmldom/xmldom');
-const { U, fixture, fixtures, examples, hasPlantuml, plantumlSvg } = require('./helpers');
+const { U, fixture, fixtures, examples, expandFixture, hasPlantuml, plantumlSvg } = require('./helpers');
 
 const skip = !hasPlantuml() && 'plantuml not on PATH';
 const env = { DOMParser, XMLSerializer };
 
 // pin the auto layout, then shuffle it so the result differs from PlantUML's own layout
-function shuffledLayout(src) {
-  const m = U.parse(src);
+function shuffledLayout(src, exp) {
+  const m = U.parseDiagram(src, exp);
   const l = U.layoutFor(m);
   const ids = m.nodes.map((n) => n.id);
   const pos = new Map(ids.map((id, i) => [id, l.pos.get(ids[(i + 1) % ids.length])]));
@@ -28,15 +28,15 @@ function entityCenters(svg) {
 }
 
 const corpus = [
-  ...fixtures().map((f) => [f, fixture(f)]),
-  ...Object.entries(examples()).map(([k, v]) => [`example: ${k}`, v]),
+  ...fixtures().map((f) => [f, fixture(f), (t) => expandFixture(f, t)]),
+  ...Object.entries(examples()).map(([k, v]) => [`example: ${k}`, v, () => null]),
 ];
 
-for (const [name, src] of corpus) {
+for (const [name, src, expand] of corpus) {
   test(`plantuml engine: ${name}`, { skip }, () => {
-    const code = shuffledLayout(src);
+    const code = shuffledLayout(src, expand(src));
     const raw = plantumlSvg(code);
-    const { svg, report } = U.applyLayoutToPlantumlSvg(raw, code, env);
+    const { svg, report } = U.applyLayoutToPlantumlSvg(raw, code, env, expand(code));
     assert.deepEqual(report.unmatched, [], 'every PlantUML element matched to a parsed element');
     assert.ok(report.moved > 0);
     assert.doesNotMatch(svg, /NaN|undefined|Infinity/);

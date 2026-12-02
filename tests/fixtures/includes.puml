@@ -1,0 +1,18 @@
+@startuml
+!include inc/shared.puml
+!include inc/shared.puml
+!includesub inc/shared.puml!ENUMS
+!include inc/multi.puml!SECOND
+!include styles.iuml
+!ifdef ENTITY
+ENTITY(Invoice)
+!else
+class Wrong
+!endif
+!ifndef NOT_DEFINED
+class $owner.Service
+!endif
+Invoice --> Shared
+Invoice --> Status
+Invoice ..> First
+@enduml

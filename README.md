@@ -59,6 +59,24 @@ incrementally updated DOM differs at all from a full redraw or from a fresh relo
 Typical results: about 1–2 ms per frame at both 300 and 1,000 classes, against roughly 110 ms and
 390 ms for a full redraw.
 
+## Includes and the preprocessor
+
+`!include`, `!include_once`, `!include_many` and `!includesub` are resolved relative to the including
+file, then in your include paths (`-I` for the CLI, the `umlgui.includePaths` setting in VS Code). Elements
+from included files appear on the canvas, and their positions are saved in the **main** file, so every
+diagram that includes a shared file keeps its own arrangement. A layout block inside an included file is
+ignored. In VS Code, double-clicking an included box opens the file it comes from, and editing an included
+file (even unsaved) updates the canvas.
+
+`!define` macros, `!$variables` and `!ifdef`/`!ifndef` are handled by the built-in preprocessor. For
+`!procedure`, `!function`, loops, `!if` expressions and the standard library (`!include <C4/…>`), UML GUI
+runs `plantuml -preproc` when PlantUML is installed. The web app can't read other files, so it shows
+includes as warnings.
+
+Matches PlantUML 1.2026: a plain `!include` of the same file twice includes it twice, and diagram
+selectors (`file!1`, `file!ID`) are ignored in favour of the first diagram. UML GUI shows a warning
+instead of guessing differently from what PlantUML renders.
+
 ## Renaming things
 
 Positions are saved under element names (`' @pos Customer …`). If you rename `Customer` to `Client`,
@@ -87,7 +105,7 @@ cd vscode && npm run package
 code --install-extension vscode/uml-gui-0.1.0.vsix
 ```
 
-(For VSCodium use `codium --install-extension …`.) To publish, see [RELEASING.md](RELEASING.md). Open a `.puml` file and click the
+(For VSCodium use `codium --install-extension …`.) Open a `.puml` file and click the
 **Open Layout Editor to the Side** button in the editor title bar.
 
 ## CLI
@@ -122,5 +140,5 @@ Class-style diagrams (`class`, `abstract`, `interface`, `enum`, … with members
 generics, `extends`/`implements`), use-case (`actor`, `usecase`, `(Name)`, `:Name:`), component /
 deployment (`component`, `database`, `node`, `cloud`, `queue`, …), containers (`package`, `rectangle`,
 `node`, … with `{ }`), all common arrows, multiplicities, labels, colours, notes,
-`left to right direction`, `hide empty members`. Lines it doesn't understand are underlined and left
+`left to right direction`, `hide empty members`, and includes, macros and variables (see above). Lines it doesn't understand are underlined and left
 untouched. Sequence/activity/state diagrams aren't supported.

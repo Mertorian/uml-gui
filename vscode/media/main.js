@@ -25,7 +25,7 @@
     theme: () => theme,
     onCommit(code) { vscode.postMessage({ type: 'edit', text: code }); },
     onSelectLine(line) { vscode.postMessage({ type: 'select', line }); },
-    onReveal(line) { vscode.postMessage({ type: 'reveal', line }); },
+    onReveal(line, origin) { vscode.postMessage({ type: 'reveal', line, origin }); },
     onZoom(k) { $('#b-zoom').textContent = Math.round(k * 100) + '%'; },
     onStatus(s) {
       $('#s-count').textContent = `${s.nodes} element${s.nodes === 1 ? '' : 's'} · ${s.edges} relations`;
@@ -33,20 +33,36 @@
       $('#s-layout').textContent = ln.text;
       $('#s-layout').title = ln.tip;
       $('#s-layout').classList.toggle('warn', !!(s.orphans && s.orphans.length));
+      const base = (f) => String(f).split(/[\\/]/).pop();
+      const where = (e) => (e.line != null ? `line ${e.line}` : e.origin && e.origin.file ? `${base(e.origin.file)}:${e.origin.line || '?'}` : 'generated');
+      const inc = s.includes;
+      const incWarn = inc ? inc.warnings : [];
       const w = $('#s-warn');
-      w.textContent = s.errors.length ? `${s.errors.length} ignored line${s.errors.length === 1 ? '' : 's'}` : '';
-      w.title = s.errors.map((e) => `line ${e.line}: ${e.msg}`).join('\n');
+      const parts = [];
+      if (s.errors.length) parts.push(`${s.errors.length} ignored line${s.errors.length === 1 ? '' : 's'}`);
+      if (incWarn.length) parts.push(`${incWarn.length} include issue${incWarn.length === 1 ? '' : 's'}`);
+      w.textContent = parts.join(' · ');
+      w.title = [
+        ...s.errors.map((e) => `${where(e)}: ${e.msg}`),
+        ...incWarn.map((x) => `${x.file ? base(x.file) : 'this file'}${x.line ? ':' + x.line : ''}: ${x.msg}`),
+      ].join('\n');
+      $('#s-inc').textContent = s.external ? `+${s.external} from ${inc && inc.files.length === 1 ? base(inc.files[0]) : `${inc ? inc.files.length : 0} includes`}${inc && inc.mode === 'plantuml' ? ' (via PlantUML)' : ''}` : '';
+      $('#s-inc').title = inc ? inc.files.join('\n') : '';
       if (styledOn) refreshStyled();
     },
   });
 
   let pending = null, timer = 0, current = '';
-  function receive(text, fit) {
-    current = text;
-    if (fit) { canvas.setCode(text, { fit: true }); return; }
-    pending = text;
+  // m: { text, expanded?, textOnly? }
+  function receive(m, fit) {
+    current = m.text;
+    $('#s-busy').textContent = m.busy ? 'expanding includes with PlantUML…' : '';
+    if (m.textOnly) { canvas.setCode(m.text, { textOnly: true }); return; }
+    const o = m.expanded === undefined ? {} : { expanded: m.expanded };  // undefined = keep the current expansion
+    if (fit) { clearTimeout(timer); pending = null; canvas.setCode(m.text, { ...o, fit: true }); return; }
+    pending = { text: m.text, o };
     clearTimeout(timer);
-    timer = setTimeout(() => { canvas.setCode(pending); pending = null; }, 90);
+    timer = setTimeout(() => { const p = pending; pending = null; canvas.setCode(p.text, p.o); }, 90);
   }
 
   // ---------- PlantUML-styled preview ----------
@@ -66,13 +82,13 @@
   window.addEventListener('message', async (ev) => {
     const m = ev.data;
     switch (m.type) {
-      case 'init':
+      case 'ui':
         Object.assign(ui, m.state || {}, vscode.getState() || {});
         paintSnap();
         paintWheel();
-        receive(m.text, true);
         break;
-      case 'update': if (m.text !== current) receive(m.text, false); break;
+      case 'init': receive(m, true); break;
+      case 'update': receive(m, false); break;
       case 'cursor': if (!pending) canvas.selectLine(m.line); break;
       case 'styled': {
         const msg = $('#styled-msg');
@@ -118,7 +134,7 @@
   $('#b-snap').onclick = () => { ui.snap = !ui.snap; paintSnap(); saveUi(); };
   const paintWheel = () => { $('#b-wheel').textContent = `Wheel: ${ui.wheel}`; canvas.setWheelMode(ui.wheel); };
   $('#b-wheel').onclick = () => { ui.wheel = ui.wheel === 'zoom' ? 'scroll' : 'zoom'; paintWheel(); saveUi(); };
-  $('#b-auto').onclick = () => { const t = U.stripLayout(current); if (t !== current) { vscode.postMessage({ type: 'edit', text: t }); receive(t, true); } };
+  $('#b-auto').onclick = () => { const t = U.stripLayout(current); if (t !== current) { vscode.postMessage({ type: 'edit', text: t }); receive({ text: t }, true); } };
   $('#b-zin').onclick = () => canvas.zoomBy(1.2);
   $('#b-zout').onclick = () => canvas.zoomBy(1 / 1.2);
   $('#b-zoom').onclick = () => canvas.zoomReset();

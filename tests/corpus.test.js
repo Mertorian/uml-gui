@@ -2,11 +2,11 @@
 /* Invariants that must hold for every fixture and every built-in example. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { U, fixture, fixtures, examples } = require('./helpers');
+const { U, fixture, fixtures, examples, expandFixture } = require('./helpers');
 
 const corpus = [
-  ...fixtures().map((f) => [f, fixture(f)]),
-  ...Object.entries(examples()).map(([k, v]) => [`example: ${k}`, v]),
+  ...fixtures().map((f) => [f, fixture(f), (text) => expandFixture(f, text)]),
+  ...Object.entries(examples()).map(([k, v]) => [`example: ${k}`, v, () => null]),
 ];
 
 function overlaps(m, l) {
@@ -21,9 +21,10 @@ function overlaps(m, l) {
   return out;
 }
 
-for (const [name, src] of corpus) {
+for (const [name, src, expand] of corpus) {
   test(`corpus: ${name}`, async (t) => {
-    const m = U.parse(src);
+    const exp = expand(src);
+    const m = U.parseDiagram(src, exp);
 
     await t.test('parses without errors', () => assert.deepEqual(m.errors, []));
 
@@ -40,7 +41,7 @@ for (const [name, src] of corpus) {
 
     await t.test('layout round-trips through the file', () => {
       const code = U.writeLayout(src, m, l.pos, l.paths);
-      const m2 = U.parse(code);
+      const m2 = U.parseDiagram(code, expand(code));
       assert.deepEqual(m2.errors, []);
       const r = U.resolveLayout(m2);
       assert.equal(r.pos.size, m.nodes.length);
@@ -53,7 +54,7 @@ for (const [name, src] of corpus) {
     });
 
     await t.test('renders to well-formed SVG', () => {
-      const svg = U.renderNativeSvg(src);
+      const svg = U.renderNativeSvg(src, 'light', exp);
       assert.match(svg, /^<\?xml[^>]*>\n<svg [^>]*viewBox="-?\d+ -?\d+ \d+ \d+"/);
       assert.doesNotMatch(svg, /NaN|undefined|Infinity/);
       assert.ok((svg.match(/<g[ >]/g) || []).length >= m.nodes.length);

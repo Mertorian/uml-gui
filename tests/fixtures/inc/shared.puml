@@ -1,0 +1,14 @@
+@startuml
+' shared model pieces
+class Shared {
+  +id : long
+}
+!startsub ENUMS
+enum Status {
+  ON
+  OFF
+}
+!endsub
+' a layout of its own: must NOT leak into files that include this one
+' @pos Shared 9999 9999
+@enduml

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.0
+
+### Includes and the preprocessor
+- `!include`, `!include_once`, `!include_many` and `!includesub` (with `!startsub`/`!endsub`), resolved
+  relative to the including file, then the new `umlgui.includePaths` setting.
+- Elements from included files appear on the canvas. Their positions are saved in the main file, so each
+  diagram keeps its own layout.
+- Double-click an included box to open the file and line it comes from. Edits to included files, even
+  unsaved, update the canvas right away.
+- `!define` macros (including ones with arguments and `!definelong`), `!$variables` and
+  `!ifdef`/`!ifndef`/`!else`.
+- `!procedure`, `!function`, loops, `!if` and the standard library (`<C4/…>` and others) are expanded with
+  `plantuml -preproc` when PlantUML is installed.
+- The status bar shows how many elements come from includes, and lists any include problems.
+- PlantUML exports pass your include paths to PlantUML too.
+
+### Fixes
+- `(Use case)` and `:Actor:` shorthand declarations are recognised, including inside containers.
+- Alias handling matches PlantUML: once something is declared `as X`, its display name refers to a new element.
+
 ## 0.1.3 (first public preview)
 
 ### Layout editor

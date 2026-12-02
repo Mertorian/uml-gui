@@ -26,7 +26,7 @@
     stage.appendChild(vp);
 
     const S = {
-      code: null, model: null, sizes: new Map(), pos: new Map(), paths: new Map(), gboxes: new Map(),
+      code: null, expanded: null, model: null, sizes: new Map(), pos: new Map(), paths: new Map(), gboxes: new Map(),
       view: { x: 0, y: 0, k: 1 }, sel: new Set(), selGroup: null, selEdge: -1,
       snap: true, drag: null, needFit: true, touched: false, wheel: 'scroll', lastMove: null,
     };
@@ -34,7 +34,7 @@
 
     // ---------- model -> screen ----------
     function rebuild() {
-      const m = U.parse(S.code);
+      const m = U.parseDiagram(S.code, S.expanded);
       S.model = m;
       const lay = U.layoutFor(m);
       S.sizes = lay.sizes;
@@ -60,6 +60,8 @@
         orphans: lay.orphans,
         total: m.nodes.length,
         errors: m.errors,
+        external: m.nodes.filter((n) => n.origin).length,
+        includes: m.includes || null,
       });
     }
 
@@ -246,7 +248,14 @@
       if (S.sel.size === 1) ln = S.model.byId.get([...S.sel][0]).line;
       else if (S.selEdge >= 0) ln = S.model.edges[S.selEdge].line;
       else if (S.selGroup) ln = S.model.groupById.get(S.selGroup).line;
-      opt.onSelectLine && opt.onSelectLine(ln);
+      opt.onSelectLine && opt.onSelectLine(ln == null ? -1 : ln, selectedOrigin());
+    }
+    function selectedOrigin() {
+      let x = null;
+      if (S.sel.size === 1) x = S.model.byId.get([...S.sel][0]);
+      else if (S.selEdge >= 0) x = S.model.edges[S.selEdge];
+      else if (S.selGroup) x = S.model.groupById.get(S.selGroup);
+      return (x && x.origin) || null;
     }
     function clearSel() { S.sel.clear(); S.selEdge = -1; S.selGroup = null; }
 
@@ -481,8 +490,10 @@
       }
       const nodeEl = target.closest('[data-n]');
       const edgeEl = target.closest('.edge');
-      const ln = nodeEl ? S.model.nodes[+nodeEl.dataset.n].line : edgeEl ? S.model.edges[+edgeEl.dataset.e].line : -1;
-      if (ln > 0 && opt.onReveal) opt.onReveal(ln);
+      const item = nodeEl ? S.model.nodes[+nodeEl.dataset.n] : edgeEl ? S.model.edges[+edgeEl.dataset.e] : null;
+      if (!item || !opt.onReveal) return;
+      if (item.line > 0) opt.onReveal(item.line, null);
+      else if (item.origin) opt.onReveal(-1, item.origin);   // lives in an included file
     });
 
     stage.addEventListener('wheel', (ev) => {
@@ -605,10 +616,17 @@
     });
 
     return {
+      /* o.expanded: preprocessor result for this code (null = none); omit to keep the previous one.
+       * o.textOnly: update the code we write layout into, but keep the current picture (the host is
+       *             still expanding includes and will call again with o.expanded). */
       setCode(code, o = {}) {
         if (o.fit) { S.needFit = true; S.touched = false; clearSel(); }
-        if (code === S.code && !o.force) return;
+        if (o.textOnly) { S.code = code; return; }
+        const exp = 'expanded' in o ? o.expanded : S.expanded;
+        const same = code === S.code && (exp === S.expanded || (exp && S.expanded && exp.text === S.expanded.text));
+        if (same && !o.force) return;
         S.code = code;
+        S.expanded = exp || null;
         rebuild();
       },
       redraw: draw,

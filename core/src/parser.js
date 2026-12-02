@@ -60,7 +60,10 @@
     return { key: raw, display: raw, hint: null };
   }
 
-  function parse(src) {
+  /* opts.map:          source map from U.preprocess (expanded line -> {file, line}); elements then get
+   *                    .line = line in the main file (null if not from it) and .origin = {file, line}.
+   * opts.layoutSource: the main file's text: the saved layout is read from there only. */
+  function parse(src, opts = {}) {
     const lines = src.replace(/\r/g, '').split('\n');
     const model = {
       nodes: [], groups: [], edges: [], errors: [],
@@ -303,6 +306,20 @@
 
     if (note) model.errors.push({ line: note.node.line, msg: 'note without "end note"' });
     assignEdgeKeys(model.edges);
+
+    if (opts.map) {
+      const where = (ln) => (ln != null && opts.map[ln - 1]) || { file: null, line: ln };
+      const remap = (x) => {
+        const o = where(x.line);
+        x.origin = o.file ? { file: o.file, line: o.line } : null;
+        x.line = o.file ? null : o.line;
+      };
+      model.nodes.forEach(remap);
+      model.edges.forEach(remap);
+      model.groups.forEach(remap);
+      model.errors.forEach(remap);
+    }
+    if (opts.layoutSource != null) model.layout = readLayout(opts.layoutSource);
     // drop container stack items that never closed
     model.groupById = groupById;
     model.byId = byId;
@@ -364,7 +381,29 @@
     return lines.join('\n');
   }
 
+  function readLayout(code) {
+    const layout = { pos: {}, path: {}, posOrder: [] };
+    for (const raw of code.replace(/\r/g, '').split('\n')) {
+      const t = raw.trim();
+      if (!t.startsWith("'")) continue;
+      let m;
+      if ((m = t.match(POS))) { const k = unq(m[1]); if (!(k in layout.pos)) layout.posOrder.push(k); layout.pos[k] = { x: +m[2], y: +m[3] }; }
+      else if ((m = t.match(PATH))) layout.path[unq(m[1])] = m[2].trim().split(/\s+/).map((q) => q.split(',').map(Number)).filter((q) => q.length === 2 && q.every(isFinite));
+    }
+    return layout;
+  }
+
+  /* The one entry point hosts use: main file text + optional preprocessor result. */
+  function parseDiagram(code, expanded) {
+    if (!expanded) return parse(code);
+    const m = parse(expanded.text, { map: expanded.map, layoutSource: code });
+    m.includes = { files: expanded.files || [], warnings: expanded.warnings || [], mode: expanded.mode, needsPlantuml: !!expanded.needsPlantuml };
+    return m;
+  }
+
   U.parse = parse;
+  U.parseDiagram = parseDiagram;
+  U.readLayout = readLayout;
   U.writeLayout = writeLayout;
   U.stripLayout = stripLayout;
   U.CLASSLIKE = CLASSLIKE;

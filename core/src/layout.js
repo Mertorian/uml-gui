@@ -394,8 +394,8 @@
 
   U.resolveLayout = resolveLayout;
   U.layoutFor = layoutFor;
-  U.renderNativeSvg = (source, theme = 'light') => {
-    const m = U.parse(source);
+  U.renderNativeSvg = (source, theme = 'light', expanded = null) => {
+    const m = U.parseDiagram(source, expanded);
     const l = layoutFor(m);
     return U.exportSvg(m, l.sizes, l.pos, l.paths, theme);
   };

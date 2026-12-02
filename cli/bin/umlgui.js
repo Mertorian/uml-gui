@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const U = require('../lib/umlcore.js');
-const { renderStyled } = require('../lib/styled.js');
+const { renderStyled, expand } = require('../lib/styled.js');
 
 const HELP = `umlgui — render PlantUML using the layout you arranged in UML GUI
 
@@ -22,6 +22,7 @@ Render options:
       --scale <n>          PNG scale factor (default: 2)
       --plantuml <cmd>     PlantUML command (default: $PLANTUML_CMD or "plantuml")
       --jar <path>         use "java -jar <path>" (or set $PLANTUML_JAR)
+  -I, --include-path <dir> extra folder to search for !include files (repeatable)
       --stdout             write to stdout instead of a file
   -q, --quiet              no progress output
 `;
@@ -39,6 +40,7 @@ function parseArgs(argv) {
       case '--scale': a.scale = +v(); break;
       case '--plantuml': a.plantuml = v(); break;
       case '--jar': a.jar = v(); break;
+      case '-I': case '--include-path': (a.include = a.include || []).push(v()); break;
       case '--stdout': a.stdout = true; break;
       case '-q': case '--quiet': a.quiet = true; break;
       case '-h': case '--help': a.help = true; break;
@@ -50,8 +52,8 @@ function parseArgs(argv) {
 
 function die(msg) { process.stderr.write(`umlgui: ${msg}\n`); process.exit(1); }
 
-function nativeSvg(source, theme) {
-  return U.renderNativeSvg(source, theme);
+async function nativeSvg(source, theme, opts) {
+  return U.renderNativeSvg(source, theme, await expand(U, source, opts));
 }
 
 function toPng(svg, scale) {
@@ -74,9 +76,11 @@ async function render(file, a, multi) {
   const source = fs.readFileSync(file, 'utf8');
   let format = a.format || (a.out && !multi && /\.png$/i.test(a.out) ? 'png' : 'svg');
   let svg, report;
-  if (a.engine === 'native') svg = nativeSvg(source, a.theme);
+  const includePaths = (a.include || []).map((p) => path.resolve(p));
+  const popts = { command: a.plantuml, jar: a.jar, cwd: path.dirname(path.resolve(file)), mainPath: path.resolve(file), includePaths };
+  if (a.engine === 'native') svg = await nativeSvg(source, a.theme, popts);
   else if (a.engine === 'plantuml') {
-    const r = await renderStyled(U, require('@xmldom/xmldom'), source, { command: a.plantuml, jar: a.jar, cwd: path.dirname(path.resolve(file)) });
+    const r = await renderStyled(U, require('@xmldom/xmldom'), source, popts);
     svg = r.svg; report = r.report;
   } else die(`unknown engine "${a.engine}" (use plantuml or native)`);
 
@@ -117,10 +121,16 @@ async function main() {
   } else if (cmd === 'strip') {
     process.stdout.write(U.stripLayout(fs.readFileSync(a._[0], 'utf8')));
   } else if (cmd === 'info') {
-    const m = U.parse(fs.readFileSync(a._[0], 'utf8'));
+    const src = fs.readFileSync(a._[0], 'utf8');
+    const exp = await expand(U, src, { command: a.plantuml, jar: a.jar, mainPath: path.resolve(a._[0]), includePaths: (a.include || []).map((p) => path.resolve(p)) });
+    const m = U.parseDiagram(src, exp);
+    if (exp) {
+      console.log(`includes (${exp.mode === 'plantuml' ? 'expanded by PlantUML' : 'built-in preprocessor'}): ${exp.files.length ? exp.files.map((f) => path.relative(process.cwd(), f)).join(', ') : 'none'}`);
+      for (const w of exp.warnings) console.log(`  ! ${w.file ? path.relative(process.cwd(), w.file) : a._[0]}${w.line ? ':' + w.line : ''}: ${w.msg}`);
+    }
     const r = U.resolveLayout(m);
     console.log(`${m.nodes.length} elements (${r.pos.size} with saved positions), ${m.groups.length} containers, ${m.edges.length} relations, ${r.paths.size} bent lines`);
-    for (const n of m.nodes) console.log(`  ${r.pos.has(n.id) ? '●' : '○'} ${n.kind.padEnd(10)} ${n.id}${n.group ? `  (in ${n.group})` : ''}`);
+    for (const n of m.nodes) console.log(`  ${r.pos.has(n.id) ? '●' : '○'} ${n.kind.padEnd(10)} ${n.id}${n.group ? `  (in ${n.group})` : ''}${n.origin && n.origin.file ? `  ← ${path.relative(process.cwd(), n.origin.file) || n.origin.file}` : ''}`);
     for (const x of r.renamed) console.log(`  ↪ position of "${x.from}" used for "${x.to}" (renamed?)`);
     for (const o of r.orphans) console.log(`  ! saved position for "${o}" matches nothing`);
     for (const k of r.stalePaths) console.log(`  ! saved bend points for "${k}" match no arrow`);

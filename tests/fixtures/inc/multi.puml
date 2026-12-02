@@ -1,0 +1,6 @@
+@startuml
+class First
+@enduml
+@startuml(id=SECOND)
+class Second
+@enduml

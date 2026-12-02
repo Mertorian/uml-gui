@@ -2,7 +2,7 @@
   "name": "uml-gui",
   "displayName": "UML GUI — PlantUML Layout Editor",
   "description": "Drag PlantUML boxes into place. Positions are saved as PlantUML comments, so files stay valid everywhere; export with real PlantUML styling.",
-  "version": "0.1.3",
+  "version": "0.2.0",
   "publisher": "mertorian",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -123,6 +123,14 @@
           "type": "string",
           "default": "",
           "description": "Path to plantuml.jar (used with `java -jar` when umlgui.plantumlCommand is empty and `plantuml` is not on PATH)."
+        },
+        "umlgui.includePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra folders to search for `!include` files (relative to the workspace folder), after the including file's own folder."
         }
       }
     }

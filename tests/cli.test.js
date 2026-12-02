@@ -48,3 +48,14 @@ test('cli: bad input exits non-zero with a message', () => {
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /no such file/);
 });
+
+test('cli: !include with -I include path (native engine)', () => {
+  const { fixtureDir } = require('./helpers');
+  const out = path.join(tmp, 'includes.svg');
+  const r = run('render', path.join(fixtureDir, 'includes.puml'), '-e', 'native', '-I', path.join(fixtureDir, 'lib'), '-o', out, '-q');
+  assert.equal(r.status, 0, r.stderr);
+  const svg = fs.readFileSync(out, 'utf8');
+  for (const name of ['Shared', 'Status', 'First', 'Invoice']) assert.match(svg, new RegExp(`>${name}<`), name);
+  const info = run('info', path.join(fixtureDir, 'includes.puml'), '-I', path.join(fixtureDir, 'lib'));
+  assert.match(info.stdout, /Shared .*← .*inc\/shared\.puml/);
+});
