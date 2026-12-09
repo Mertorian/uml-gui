@@ -1,75 +1,123 @@
-@startuml
-title Online Shop
+@startchen
+title Online Shop (Chen ER)
 
-package "Domain" {
-  abstract class User {
-    -id : UUID
-    #email : String
-    +login(password : String) : bool
-    {abstract} +role() : String
-  }
+' ===================== ENTITIES =====================
 
-  class Customer {
-    -address : String
-    +placeOrder(cart : Cart) : Order
+entity CUSTOMER {
+  CustomerID <<key>>
+  Name {
+    FirstName
+    LastName
   }
-
-  class Admin {
-    +role() : String
-    +ban(user : User)
-  }
-
-  class Order {
-    -id : UUID
-    -status : OrderStatus
-    +total() : Money
-  }
-
-  class OrderLine {
-    -qty : int
-    -price : Money
-  }
-
-  enum OrderStatus {
-    NEW
-    PAID
-    SHIPPED
-    CANCELLED
-  }
+  Email
+  Phone <<multi>>
+  BirthDate
+  Age <<derived>>
 }
 
-package "Catalog" {
-  class Product {
-    -sku : String
-    -name : String
-    -price : Money
-  }
-  interface Searchable {
-    +search(q : String) : List<Product>
-  }
+entity ORDER {
+  OrderID <<key>>
+  OrderDate
+  Status
+  Total <<derived>>
 }
 
-User <|-- Customer
-User <|-- Admin
-Customer "1" --> "*" Order : places
-Order *-- "1..*" OrderLine
-OrderLine --> Product
-Order ..> OrderStatus
-Product ..|> Searchable
+' weak entity: an order line only exists inside its order
+entity ORDER_LINE <<weak>> {
+  LineNo <<partial-key>>
+  Quantity
+  UnitPrice
+}
 
-note right of Order
-  Totals are computed
-  from order lines
-end note
+entity PRODUCT {
+  ProductID <<key>>
+  Name
+  Price
+  Tags <<multi>>
+}
 
-' ── layout (UML GUI · drag boxes in the GUI to update; PlantUML ignores these) ──
-' @pos User -90 -130
-' @pos Customer -460 -130
-' @pos Admin -90 37
-' @pos Order -460 37
-' @pos OrderLine -460 178
-' @pos OrderStatus -240 160
-' @pos Product -460 360
-' @pos Searchable -212 366
-' @pos note@Order -268 37
-@enduml
+entity CATEGORY {
+  CategoryID <<key>>
+  Name
+}
+
+entity SUPPLIER {
+  SupplierID <<key>>
+  CompanyName
+}
+
+entity ADDRESS {
+  AddressID <<key>>
+  Street
+  City
+  ZipCode
+}
+
+entity PAYMENT {
+  PaymentID <<key>>
+  Amount
+  PaidAt
+}
+
+' payment subtypes (specialisation)
+entity CARD_PAYMENT {
+  CardNumber
+}
+
+entity PAYPAL_PAYMENT {
+  PayPalEmail
+}
+
+' ===================== RELATIONSHIPS =====================
+
+relationship PLACES {
+}
+
+relationship CONTAINS <<identifying>> {
+}
+
+relationship REFERS_TO {
+}
+
+relationship BELONGS_TO {
+}
+
+relationship SUPPLIES {
+  SupplyPrice
+}
+
+relationship SHIPS_TO {
+}
+
+relationship PAYS_FOR {
+}
+
+' ===================== CONNECTIONS =====================
+' -1- / -N- : cardinality,  =N= : total participation (thick line)
+' -(1,1)- : min/max notation
+
+CUSTOMER -1- PLACES
+PLACES =N= ORDER
+
+ORDER -1- CONTAINS
+CONTAINS =N= ORDER_LINE
+
+ORDER_LINE -N- REFERS_TO
+REFERS_TO -1- PRODUCT
+
+PRODUCT -N- BELONGS_TO
+BELONGS_TO -1- CATEGORY
+
+SUPPLIER -(0,N)- SUPPLIES
+SUPPLIES -(1,N)- PRODUCT
+
+ORDER -N- SHIPS_TO
+SHIPS_TO -1- ADDRESS
+
+ORDER -1- PAYS_FOR
+PAYS_FOR =N= PAYMENT
+
+' every payment is exactly one of the subtypes (total, disjoint)
+PAYMENT =>= d { CARD_PAYMENT, PAYPAL_PAYMENT }
+
+@endchen

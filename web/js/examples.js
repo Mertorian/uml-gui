@@ -113,5 +113,7 @@ Orders -[#e5534b]-> Pay : charge
 Orders ..> Bus : publish
 @enduml
 `,
+    'ER diagram — crow\'s foot': "@startuml\n' ER diagram in Information Engineering (crow's foot) notation\nhide circle\nskinparam linetype ortho\n\nentity Customer {\n  *id : number <<generated>>\n  --\n  *name : text\n  email : text\n}\n\nentity Order {\n  *id : number <<generated>>\n  --\n  *customer_id : number <<FK>>\n  placed_at : date\n}\n\nentity OrderLine {\n  *order_id : number <<FK>>\n  *product_id : number <<FK>>\n  --\n  qty : number\n}\n\nentity Product {\n  *id : number <<generated>>\n  --\n  *name : text\n  price : number\n}\n\nentity Address {\n  *id : number\n  --\n  street : text\n}\n\nCustomer ||--o{ Order : places\nOrder ||--|{ OrderLine : contains\nProduct ||--o{ OrderLine : \"appears in\"\nCustomer |o..o| Address\n@enduml\n",
+    'ER diagram — Chen': "@startchen\n' ER diagram in Chen notation\nentity PERSON {\n  Name {\n    First\n    Last\n  }\n  SSN <<key>>\n  Age <<derived>>\n  Phone <<multi>>\n}\nentity CAR <<weak>> {\n  VIN <<partial-key>>\n  Model : TEXT\n}\nrelationship OWNS <<identifying>> {\n  Since\n}\nentity \"Driving School\" as SCHOOL {\n  Name <<key>>\n}\nrelationship \"trains at\" as TRAINS {\n}\nentity STUDENT {\n  Level\n}\nentity TEACHER {\n  Salary\n}\nentity VEHICLE {\n}\nOWNS -1- PERSON\nOWNS =N= CAR\nTRAINS -(0,N)- PERSON\nTRAINS -(1,1)- SCHOOL\nPERSON =>= d { STUDENT, TEACHER }\nCAR -<- VEHICLE\n@endchen\n",
   };
 })(window.U);

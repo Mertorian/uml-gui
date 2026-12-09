@@ -156,11 +156,38 @@ Cursor. `--server <url>` adds a PlantUML server as a last resort; your diagram t
 | Click a box / double-click a box | Select its code line / jump to it |
 | **Auto-layout** | Drop all saved positions and re-arrange |
 
+## ER diagrams
+
+**Crow's foot (IE) notation** works inside normal diagrams: `entity` boxes with the ER arrow ends
+`|o`, `||`, `}o` and `}|`, for example `Customer ||--o{ Order`. Auto-layout puts the "one" side above the
+"many" side.
+
+**Chen notation** (`@startchen … @endchen`, PlantUML's own syntax) is supported completely:
+- entities (`<<weak>>` gives a double box)
+- relationships (`<<identifying>>` gives a double diamond)
+- nested attributes: `<<key>>` underlined, `<<partial-key>>` dashed underline, `<<derived>>` dashed,
+  `<<multi>>` double ellipse, plus composite attributes
+- cardinalities `-1-`, `-N-`, `-(0,N)-`, and total participation `=N=` (thick line)
+- specialisation `->- d { … }` / `=>= U { … }` and subsets `-<-`
+
+Chen diagrams get their own auto-layout, in textbook style:
+- entities sit in rows, with the **"1" side above the "N" side**
+- each relationship diamond sits **between its two entities**, and long relationships get their own lane
+- attributes **fan out around their owner**, away from its lines
+- no line runs through an element it doesn't belong to
+
+So you start from a clean picture. Dragging an entity carries its attributes along; drag an attribute to move just that one.
+If a Chen file mixes in crow's-foot habits (`*key`, `--` separators, `relationship X` without braces),
+UML GUI still draws what you meant, marks those lines (PlantUML rejects them), and offers a
+**Fix Chen syntax** button that rewrites them into valid Chen without losing your layout.
+The PlantUML-styled export needs a PlantUML recent enough to know `@startchen`. The 1.2024 jar bundled
+with the PlantUML extension doesn't, and UML GUI says so.
+
 ## Supported PlantUML
 
 Class-style diagrams (`class`, `abstract`, `interface`, `enum`, … with members, visibility, stereotypes,
 generics, `extends`/`implements`), use-case (`actor`, `usecase`, `(Name)`, `:Name:`), component /
 deployment (`component`, `database`, `node`, `cloud`, `queue`, …), containers (`package`, `rectangle`,
-`node`, … with `{ }`), all common arrows, multiplicities, labels, colours, notes,
+`node`, … with `{ }`), all common arrows plus crow's-foot ER ends, Chen ER diagrams (`@startchen`), multiplicities, labels, colours, notes,
 `left to right direction`, `hide empty members`, and includes, macros and variables (see above). Lines it doesn't understand are underlined and left
 untouched. Sequence/activity/state diagrams aren't supported.

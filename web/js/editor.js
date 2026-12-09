@@ -1,12 +1,12 @@
 /* Lightweight code editor: textarea + highlighted <pre> overlay + gutter. */
 (function (U) {
   'use strict';
-  const KW = /\b(abstract|class|interface|enum|annotation|entity|struct|protocol|exception|record|package|namespace|actor|usecase|component|database|node|cloud|frame|folder|rectangle|artifact|storage|queue|card|file|agent|person|boundary|control|collections|hexagon|stack|note|end|endnote|of|left|right|top|bottom|as|extends|implements|skinparam|hide|show|title|direction|to|together|empty|members|methods|fields|circle)\b/;
+  const KW = /\b(abstract|class|interface|enum|annotation|entity|struct|protocol|exception|record|relationship|package|namespace|actor|usecase|component|database|node|cloud|frame|folder|rectangle|artifact|storage|queue|card|file|agent|person|boundary|control|collections|hexagon|stack|note|end|endnote|of|left|right|top|bottom|as|extends|implements|skinparam|hide|show|title|direction|to|together|empty|members|methods|fields|circle)\b/;
   const TOKEN = new RegExp([
-    String.raw`(@startuml|@enduml)`,
+    String.raw`(@start\w+|@end\w+)`,
     String.raw`("[^"]*")`,
     String.raw`(<<[^>]*>>)`,
-    String.raw`((?:<\||[<*#}+])?[-.=]{2,}(?:\[[^\]]*\])?(?:[a-z]+[-.=]+)?(?:\|>|[>*#{+])?|(?:<\||<)[-.]|[-.](?:\|>|>))`,
+    String.raw`((?:\|o|\|\||\}o|\}\||<\||[<*#}+])?[-.=]{2,}(?:\[[^\]]*\])?(?:[a-z]+[-.=]+)?(?:o\||\|\||o\{|\|\{|\|>|[>*#{+])?|(?:<\||<)[-.]|[-.](?:\|>|>))`,
     String.raw`(\{(?:static|abstract|classifier|field|method)\}|[{}])`,
     String.raw`(#[0-9A-Fa-f]{3,8}\b|#[A-Za-z]+)`,
     KW.source,

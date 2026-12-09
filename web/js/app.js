@@ -54,6 +54,9 @@
       w.title = [...s.errors.map((e) => `line ${e.line}: ${e.msg}`), ...incWarn.map((x) => `line ${x.line}: ${x.msg}${x.unresolved ? ' (the web app can\'t read other files; use VS Code or the CLI)' : ''}`)].join('\n');
       w.onclick = () => { const first = s.errors[0] || incWarn[0]; if (first && first.line) jumpToLine(first.line); };
       $('#empty').hidden = s.total > 0;
+      const fixable = s.errors.filter((e) => e.fixable === 'chen').length;
+      $('#st-fix').hidden = !fixable;
+      $('#st-fix').textContent = `Fix ${fixable} Chen syntax issue${fixable === 1 ? '' : 's'}`;
     },
   });
 
@@ -121,6 +124,7 @@
 
   // ---------- toolbar ----------
   $('#btn-fit').onclick = () => canvas.fit();
+  $('#st-fix').onclick = () => { const r = U.fixChenSyntax(H.code); if (r.fixed) { pushHistory(); setCode(r.code); toast(`Fixed ${r.fixed} line${r.fixed === 1 ? '' : 's'}`); } };
   $('#btn-zin').onclick = () => canvas.zoomBy(1.2);
   $('#btn-zout').onclick = () => canvas.zoomBy(1 / 1.2);
   $('#zoom-label').onclick = () => canvas.zoomReset();

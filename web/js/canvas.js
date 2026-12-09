@@ -42,6 +42,8 @@
       S.paths = lay.paths;
       for (const id of [...S.sel]) if (!m.byId.has(id)) S.sel.delete(id);
       if (S.selEdge >= m.edges.length) S.selEdge = -1;
+      S.satellites = new Map();
+      for (const n of m.nodes) if (n.owner) { if (!S.satellites.has(n.owner)) S.satellites.set(n.owner, []); S.satellites.get(n.owner).push(n.id); }
       S.adj = new Map();
       for (const e of m.edges) for (const id of [e.from, e.to]) { if (!S.adj.has(id)) S.adj.set(id, []); S.adj.get(id).push(e.idx); }
       draw();
@@ -310,8 +312,10 @@
           if (!(ev.shiftKey || ev.ctrlKey)) { S.selGroup = g.id; S.selEdge = -1; }
           S.sel = new Set(descendantsOf(g.id));
         }
+        // Chen: an entity/relationship carries its attributes (and theirs) along
         const ids = [...S.sel];
         const idset = new Set(ids);
+        for (let i = 0; i < ids.length; i++) for (const a of S.satellites.get(ids[i]) || []) if (!idset.has(a)) { idset.add(a); ids.push(a); }
         const wps = [];
         for (const e of S.model.edges) if (idset.has(e.from) && idset.has(e.to) && S.paths.has(e.key)) wps.push([e.key, S.paths.get(e.key).map((p) => p.slice())]);
         S.drag = {

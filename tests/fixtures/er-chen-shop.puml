@@ -1,0 +1,81 @@
+@startchen
+' a larger Chen diagram: ten relationships, ~40 attributes
+entity CUSTOMER {
+  customer_id : UUID <<key>>
+  name : String
+  email : String
+  phone : String
+}
+entity ORDER {
+  order_id : UUID <<key>>
+  order_date : Date
+  status : String
+  total : Money
+}
+entity PRODUCT {
+  product_id : UUID <<key>>
+  name : String
+  price : Money
+  stock : int
+}
+entity PAYMENT {
+  payment_id : UUID <<key>>
+  amount : Money
+  method : String
+}
+entity SHIPMENT {
+  shipment_id : UUID <<key>>
+  carrier : String
+  tracking : String
+}
+entity CATEGORY {
+  category_id : UUID <<key>>
+  name : String
+}
+entity ADDRESS {
+  address_id : UUID <<key>>
+  city : String
+  country : String
+}
+entity REVIEW {
+  review_id : UUID <<key>>
+  rating : int
+}
+relationship PLACES {
+}
+relationship CONTAINS {
+  quantity : int
+}
+relationship PAYS {
+}
+relationship SHIPS {
+}
+relationship SHIPS_TO {
+}
+relationship BELONGS_TO {
+}
+relationship HAS_ADDRESS {
+}
+relationship WRITES {
+}
+relationship ABOUT {
+}
+CUSTOMER -1- PLACES
+PLACES -N- ORDER
+ORDER -N- CONTAINS
+CONTAINS -N- PRODUCT
+ORDER -1- PAYS
+PAYS -N- PAYMENT
+ORDER -1- SHIPS
+SHIPS -N- SHIPMENT
+SHIPMENT -N- SHIPS_TO
+SHIPS_TO -1- ADDRESS
+PRODUCT -N- BELONGS_TO
+BELONGS_TO -1- CATEGORY
+CUSTOMER -1- HAS_ADDRESS
+HAS_ADDRESS -N- ADDRESS
+CUSTOMER -1- WRITES
+WRITES -N- REVIEW
+REVIEW -N- ABOUT
+ABOUT -1- PRODUCT
+@endchen

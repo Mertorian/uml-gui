@@ -226,16 +226,70 @@
     return true;
   }
 
+  /* Chen diagrams (PlantUML 1.2025+): element groups carry no tags at all, only the arrows do, and
+   * their comments name both ends ("link PERSON/Name to PERSON"). Our ids use PlantUML's naming, so:
+   * tag the plain groups in order (checking their text against our nodes), then wire arrows by name. */
+  function normalizeChen(svg, all, model) {
+    const root = els(svg).find((k) => k.tagName === 'g');
+    if (!root) return false;
+    const plain = els(root).filter((k) => k.tagName === 'g' && !k.getAttribute('class') && !k.getAttribute('id'));
+    if (!plain.length) return false;
+    const textOf = (g) => descendants(g).filter((k) => k.tagName === 'text').map((k) => k.textContent).join(' ').trim();
+    const nodes = model.nodes.filter((n) => n.kind !== 'note');
+    let ptr = 0;
+    const byName = new Map();
+    plain.forEach((g, i) => {
+      const t = textOf(g);
+      let hit = -1;
+      for (let j = ptr; j < nodes.length && hit < 0; j++) {
+        const d = nodes[j].kind === 'chen-spec' ? nodes[j].spec : nodes[j].display;
+        if (t === d || t.replace(/\s+/g, ' ') === String(d).replace(/\s+/g, ' ')) hit = j;
+      }
+      if (hit < 0) return;
+      ptr = hit + 1;
+      const id = `chen_${i}`;
+      g.setAttribute('class', 'entity');
+      g.setAttribute('id', id);
+      g.setAttribute('data-qualified-name', nodes[hit].id);
+      byName.set(nodes[hit].id, id);
+    });
+    for (const g of all) {
+      if (!cls(g).includes('link')) continue;
+      let c = g.previousSibling;
+      while (c && c.nodeType === 3) c = c.previousSibling;
+      const m = c && c.nodeType === 8 && /^\s*(?:reverse\s+)?link\s+(.*)\s*$/.exec(c.nodeValue);
+      if (!m) continue;
+      // names may contain " to ": try every split
+      const text = m[1].trim();
+      for (let i = text.indexOf(' to '); i > 0; i = text.indexOf(' to ', i + 1)) {
+        const a = byName.get(text.slice(0, i)), b = byName.get(text.slice(i + 4));
+        if (a && b) { g.setAttribute('data-entity-1', a); g.setAttribute('data-entity-2', b); break; }
+      }
+    }
+    return true;
+  }
+
   // ---------- main ----------
   function applyLayoutToPlantumlSvg(svgText, source, env, expanded) {
     const model = U.parseDiagram(source, expanded);
     const report = { moved: 0, links: 0, unmatched: [] };
+    // PlantUML appends "ERROR / <0-based line> / <message>" after the SVG when the diagram has an error
+    const tail = /<\/svg>\s*ERROR\s*\n\s*(\d+)\s*\n([^\n]*)/.exec(svgText);
+    if (tail) {
+      const line = +tail[1] + 1;
+      const fixable = model.errors.some((e) => e.fixable);
+      report.error = `PlantUML reports "${tail[2].replace(/\s*\(Assumed diagram type:[^)]*\)/, '').trim()}" on line ${line}` +
+        (fixable ? ' — this file uses syntax PlantUML rejects; click "Fix Chen syntax" in the status bar.' : '.');
+      report.syntaxLine = line;
+      return { svg: svgText.slice(0, svgText.indexOf('</svg>') + 6), report };
+    }
     if (!Object.keys(model.layout.pos).length) return { svg: svgText, report: { ...report, note: 'no @pos lines — nothing to do' } };
 
     const doc = new env.DOMParser().parseFromString(svgText, 'image/svg+xml');
     const svg = doc.documentElement;
     const all = descendants(svg).filter((e) => e.tagName === 'g');
     if (normalizeLegacy(all, doc)) report.format = 'legacy';
+    else if (model.type === 'chen' && normalizeChen(svg, all, model)) report.format = 'chen';
     const entities = all.filter((g) => cls(g).includes('entity'));
     const clusters = all.filter((g) => cls(g).includes('cluster'));
     const links = all.filter((g) => cls(g).includes('link'));
@@ -248,6 +302,12 @@
     // match PlantUML entities to our nodes
     const ent = new Map(); // svg id -> info
     const used = new Set();
+ if (!entities.length && model.type === 'chen') {
+      report.error = /No valid @start|No @startuml/.test(svgText)
+        ? 'This PlantUML version can\'t draw Chen diagrams (@startchen needs a newer PlantUML than the one bundled with the PlantUML extension). Point UML GUI at a recent plantuml.jar.'
+        : 'Couldn\'t match PlantUML\'s Chen drawing to the diagram.';
+      return { svg: svgText, report };
+    }
     if (!entities.length) {
       report.error = 'This PlantUML version does not tag its SVG output, so the layout can\'t be applied (needs PlantUML 1.2022 or newer).';
       return { svg: svgText, report };
@@ -436,7 +496,8 @@
         } else if (Math.min(d0, d1) < 40) {
           addTransform(k, d0 < d1 ? rigid(P0, N0, s0.u, u0) : rigid(P1, N1, s1.u, u1));
         } else {
-          addTransform(k, `translate(${r2(nMid[0] - oMid[0])} ${r2(nMid[1] - oMid[1])})`);
+          // mid-line symbols (e.g. the ∪ of a Chen subset) turn with the line
+          addTransform(k, rigid(oMid, nMid, unit(P0, P1), unit(N0, N1)));
         }
       }
       report.links++;

@@ -1,0 +1,38 @@
+@startchen
+' ER diagram in Chen notation
+entity PERSON {
+  Name {
+    First
+    Last
+  }
+  SSN <<key>>
+  Age <<derived>>
+  Phone <<multi>>
+}
+entity CAR <<weak>> {
+  VIN <<partial-key>>
+  Model : TEXT
+}
+relationship OWNS <<identifying>> {
+  Since
+}
+entity "Driving School" as SCHOOL {
+  Name <<key>>
+}
+relationship "trains at" as TRAINS {
+}
+entity STUDENT {
+  Level
+}
+entity TEACHER {
+  Salary
+}
+entity VEHICLE {
+}
+OWNS -1- PERSON
+OWNS =N= CAR
+TRAINS -(0,N)- PERSON
+TRAINS -(1,1)- SCHOOL
+PERSON =>= d { STUDENT, TEACHER }
+CAR -<- VEHICLE
+@endchen

@@ -39,6 +39,12 @@ VS Code won't auto-update a VSIX install, so grab the new file from Releases whe
 * **PlantUML view** previews the export: the real PlantUML render with your layout applied.
 * **Export…** writes SVG/PNG, either with PlantUML styling (needs PlantUML installed) or as the canvas shows it.
 
+## ER diagrams
+
+Crow's-foot ER notation (`Customer ||--o{ Order`) and Chen diagrams (`@startchen`) are supported. In
+Chen diagrams the attributes fan out neatly around their entity or relationship, and dragging an entity
+carries its attributes along.
+
 ## Includes
 
 `!include` and `!includesub` files are resolved and their elements show up on the canvas. Their positions

@@ -110,6 +110,20 @@
         const ls = linesOf(n.display);
         const lw = Math.max(...ls.map((l) => tw(l, F.label)), stereo ? tw(stereo, F.stereo) : 0);
         s = { w: Math.max(90, lw * 1.25 + 34), h: ls.length * 16 + (stereo ? 14 : 0) + 28, shape: 'ellipse', ls, stereo };
+      } else if (k === 'chen-entity') {
+        const tw0 = tw(n.display, F.label);
+        const pad = n.weak ? 8 : 0;
+        s = { w: Math.max(80, tw0 + 30 + pad), h: 36 + pad, shape: 'rect', ls: [n.display] };
+      } else if (k === 'chen-rel') {
+        const tw0 = tw(n.display, F.label);
+        const pad = n.identifying ? 10 : 0;
+        s = { w: Math.max(90, tw0 * 1.5 + 44 + pad), h: 46 + pad, shape: 'diamond', ls: [n.display] };
+      } else if (k === 'chen-attr') {
+        const tw0 = tw(n.display, F.label);
+        const pad = n.multi ? 6 : 0;
+        s = { w: Math.max(56, tw0 + 30 + pad), h: 30 + pad, shape: 'ellipse', ls: [n.display] };
+      } else if (k === 'chen-spec') {
+        s = { w: 26, h: 26, shape: 'ellipse', ls: [n.spec || n.display] };
       } else if (k === 'note') {
         const ls = linesOf(n.display);
         const lw = Math.max(40, ...ls.map((l) => tw(l, F.note)));
@@ -168,6 +182,7 @@
     if (!dx && !dy) return [b.cx, b.cy];
     let t;
     if (b.shape === 'ellipse') t = 1 / Math.sqrt((dx / (b.w / 2)) ** 2 + (dy / (b.h / 2)) ** 2);
+    else if (b.shape === 'diamond') t = 1 / (Math.abs(dx) / (b.w / 2) + Math.abs(dy) / (b.h / 2));
     else t = Math.min(dx ? (b.w / 2) / Math.abs(dx) : Infinity, dy ? (b.h / 2) / Math.abs(dy) : Infinity);
     if (t >= 1) return [b.cx, b.cy]; // target inside the box
     return [b.cx + dx * t, b.cy + dy * t];
@@ -182,17 +197,17 @@
       const s = [x - 18, y], t = [x, y + 18];
       return { pts: [s, [x - 18, y - 36], [x + 36, y - 36], [x + 36, y + 18], t], self: true, wps: [] };
     }
-    let off = [0, 0];
     if (!wps.length && parallelIdx) {
-      // fan out parallel edges between the same pair
+      // parallel arrows between the same pair: keep both ends attached, bow the line outward
       const dx = B.cx - A.cx, dy = B.cy - A.cy, L = Math.hypot(dx, dy) || 1;
-      const k = (parallelIdx % 2 ? 1 : -1) * Math.ceil(parallelIdx / 2) * 22;
-      off = [(-dy / L) * k, (dx / L) * k];
+      const k = (parallelIdx % 2 ? 1 : -1) * Math.ceil(parallelIdx / 2) * 26;
+      const mid = [(A.cx + B.cx) / 2 + (-dy / L) * k, (A.cy + B.cy) / 2 + (dx / L) * k];
+      return { pts: [clip(A, mid[0], mid[1]), mid, clip(B, mid[0], mid[1])], wps: [] };
     }
-    const first = wps.length ? wps[0] : [B.cx + off[0], B.cy + off[1]];
-    const last = wps.length ? wps[wps.length - 1] : [A.cx + off[0], A.cy + off[1]];
-    const s = clip({ ...A, cx: A.cx + off[0], cy: A.cy + off[1] }, first[0], first[1]);
-    const t = clip({ ...B, cx: B.cx + off[0], cy: B.cy + off[1] }, last[0], last[1]);
+    const first = wps.length ? wps[0] : [B.cx, B.cy];
+    const last = wps.length ? wps[wps.length - 1] : [A.cx, A.cy];
+    const s = clip(A, first[0], first[1]);
+    const t = clip(B, last[0], last[1]);
     return { pts: [s, ...wps, t], wps };
   }
 
@@ -229,6 +244,16 @@
       case 'circlePlus': {
         const c = [tip[0] - ux * 7, tip[1] - uy * 7];
         return `<circle cx="${r1(c[0])}" cy="${r1(c[1])}" r="7" fill="${T.bg}" stroke="${color}" stroke-width="1.3"/><path d="M${P(0, 0)} L${P(14, 0)} M${P(7, 7)} L${P(7, -7)}" stroke="${color}" stroke-width="1.2"/>`;
+      }
+      case 'exactlyOne': return `<path d="M${P(7, 7)} L${P(7, -7)} M${P(12, 7)} L${P(12, -7)}" stroke="${color}" stroke-width="1.3" fill="none"/>`;
+      case 'zeroOrOne': {
+        const c = [tip[0] - ux * 17, tip[1] - uy * 17];
+        return `<path d="M${P(7, 7)} L${P(7, -7)}" stroke="${color}" stroke-width="1.3" fill="none"/><circle cx="${r1(c[0])}" cy="${r1(c[1])}" r="4.5" fill="${T.bg}" stroke="${color}" stroke-width="1.3"/>`;
+      }
+      case 'oneOrMany': return `<path d="M${P(12, 0)} L${P(0, 7)} M${P(12, 0)} L${P(0, 0)} M${P(12, 0)} L${P(0, -7)} M${P(16, 7)} L${P(16, -7)}" stroke="${color}" stroke-width="1.3" fill="none"/>`;
+      case 'zeroOrMany': {
+        const c = [tip[0] - ux * 20, tip[1] - uy * 20];
+        return `<path d="M${P(12, 0)} L${P(0, 7)} M${P(12, 0)} L${P(0, 0)} M${P(12, 0)} L${P(0, -7)}" stroke="${color}" stroke-width="1.3" fill="none"/><circle cx="${r1(c[0])}" cy="${r1(c[1])}" r="4.5" fill="${T.bg}" stroke="${color}" stroke-width="1.3"/>`;
       }
       case 'crow': return `<path d="M${P(12, 0)} L${P(0, 7)} M${P(12, 0)} L${P(0, 0)} M${P(12, 0)} L${P(0, -7)}" stroke="${color}" stroke-width="1.3" fill="none"/>`;
       default: return '';
@@ -305,6 +330,33 @@
       let ty = p.y - (s.ls.length - 1) * 8 + 4.5;
       if (s.stereo) { out += `<text x="${r1(p.x)}" y="${r1(ty - 7)}" text-anchor="middle" style="font:${F.stereo}" fill="${T.sub}">${esc(s.stereo)}</text>`; ty += 7; }
       out += textLines(s.ls, p.x, ty, F.label, T.ink, 16);
+    } else if (k.startsWith('chen-')) {
+      const st = selected ? T.accent : T.stroke, sw2 = selected ? 2 : 1.2;
+      const cx = p.x, cy = p.y;
+      const text = (y, deco = '', dash = false) => {
+        const t0 = `<text x="${r1(cx)}" y="${r1(y)}" text-anchor="middle" style="font:${F.label}" fill="${T.ink}"${deco}>${esc(s.ls[0])}</text>`;
+        if (!dash) return t0;
+        // partial key: dashed underline
+        const w2 = tw(s.ls[0], F.label) / 2;
+        return t0 + `<line x1="${r1(cx - w2)}" x2="${r1(cx + w2)}" y1="${r1(y + 3)}" y2="${r1(y + 3)}" stroke="${T.ink}" stroke-width="1" stroke-dasharray="3 2"/>`;
+      };
+      if (k === 'chen-entity') {
+        out += `<rect x="${r1(x)}" y="${r1(y)}" width="${w}" height="${h}" rx="2" fill="${fill}" stroke="${st}" stroke-width="${sw2}"/>`;
+        if (n.weak) out += `<rect x="${r1(x + 4)}" y="${r1(y + 4)}" width="${w - 8}" height="${h - 8}" rx="1" fill="none" stroke="${st}" stroke-width="1"/>`;
+        out += text(cy + 4.5);
+      } else if (k === 'chen-rel') {
+        const dia = (i) => `M${r1(cx)} ${r1(y + i)} L${r1(x + w - i * 1.8)} ${r1(cy)} L${r1(cx)} ${r1(y + h - i)} L${r1(x + i * 1.8)} ${r1(cy)} Z`;
+        out += `<path d="${dia(0)}" fill="${fill}" stroke="${st}" stroke-width="${sw2}" stroke-linejoin="round"/>`;
+        if (n.identifying) out += `<path d="${dia(5)}" fill="none" stroke="${st}" stroke-width="1" stroke-linejoin="round"/>`;
+        out += text(cy + 4.5);
+      } else if (k === 'chen-attr') {
+        out += `<ellipse cx="${r1(cx)}" cy="${r1(cy)}" rx="${r1(w / 2)}" ry="${r1(h / 2)}" fill="${fill}" stroke="${st}" stroke-width="${sw2}"${n.derived ? ' stroke-dasharray="5 4"' : ''}/>`;
+        if (n.multi) out += `<ellipse cx="${r1(cx)}" cy="${r1(cy)}" rx="${r1(w / 2 - 4)}" ry="${r1(h / 2 - 4)}" fill="none" stroke="${st}" stroke-width="1"/>`;
+        out += text(cy + 4.5, n.key ? ' text-decoration="underline"' : '', n.partialKey);
+      } else {
+        out += `<circle cx="${r1(cx)}" cy="${r1(cy)}" r="${r1(w / 2)}" fill="${fill}" stroke="${st}" stroke-width="${sw2}"/>`;
+        out += `<text x="${r1(cx)}" y="${r1(cy + 4.5)}" text-anchor="middle" style="font:${F.label}" fill="${T.ink}">${esc(s.ls[0])}</text>`;
+      }
     } else if (k === 'note') {
       const nf = n.color && /^#[0-9a-f]{3,8}$/i.test(n.color) ? n.color : T.noteFill;
       const c = 10;
@@ -402,7 +454,16 @@
       : 'M' + pts.map((p) => `${r1(p[0])} ${r1(p[1])}`).join(' L');
     let g = '';
     if (!exporting) g += `<path d="${d}" class="hit" stroke="transparent" stroke-width="14" fill="none"/>`;
-    g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${e.bold ? 2.4 : sel ? 1.8 : 1.25}" ${e.dashed ? 'stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`;
+    g += `<path d="${d}" fill="none" stroke="${color}" stroke-width="${e.total ? 2.8 : e.bold ? 2.4 : sel ? 1.8 : 1.25}" ${e.dashed ? 'stroke-dasharray="6 4"' : ''} stroke-linejoin="round"/>`;
+    if (e.subset && !geo.self) {
+      // ∪ at the middle of the line, opening toward the superset
+      const [mx, my, a, b] = pointAtHalf(pts);
+      const toSuper = e.superset === e.to ? [b[0] - a[0], b[1] - a[1]] : [a[0] - b[0], a[1] - b[1]];
+      const L = Math.hypot(toSuper[0], toSuper[1]) || 1;
+      const ux = toSuper[0] / L, uy = toSuper[1] / L, px = -uy, py = ux, R = 7;
+      const P = (s1, s2) => `${r1(mx + ux * s1 + px * s2)} ${r1(my + uy * s1 + py * s2)}`;
+      g += `<path d="M${P(R, R)} L${P(0, R)} A${R} ${R} 0 0 0 ${P(0, -R)} L${P(R, -R)}" fill="none" stroke="${color}" stroke-width="1.6"/>`;
+    }
     const n = pts.length;
     const prevEnd = geo.self ? [pts[4][0] + 10, pts[4][1] - 10] : pts[n - 2];
     const prevStart = geo.self ? [pts[0][0] - 10, pts[0][1] - 10] : pts[1];

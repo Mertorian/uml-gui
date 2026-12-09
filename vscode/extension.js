@@ -306,7 +306,7 @@ function html(webview, media) {
 </div>
 <div id="canvas" class="uml-canvas"><svg id="stage" class="uml-stage" tabindex="0" aria-label="Diagram canvas"></svg></div>
 <div id="styled" hidden><div id="styled-inner"></div><div id="styled-msg"></div></div>
-<div class="status"><span id="s-count"></span><span id="s-inc"></span><span id="s-layout"></span><span id="s-warn" class="warn"></span><span id="s-busy"></span><span class="grow"></span><span class="hint">Right-drag or Space-drag to pan · wheel scrolls, Ctrl+wheel zooms · dbl-click a box to jump to code</span></div>
+<div class="status"><span id="s-count"></span><span id="s-inc"></span><span id="s-layout"></span><span id="s-warn" class="warn"></span><span id="s-busy"></span><button id="s-fix" class="fix" hidden title="Rewrite into Chen syntax PlantUML accepts (keeps your layout)">Fix Chen syntax</button><span class="grow"></span><span class="hint">Right-drag or Space-drag to pan · wheel scrolls, Ctrl+wheel zooms · dbl-click a box to jump to code</span></div>
 <script nonce="${nonce}" src="${u('vendor', 'umlcore.js')}"></script>
 <script nonce="${nonce}" src="${u('canvas.js')}"></script>
 <script nonce="${nonce}" src="${u('main.js')}"></script>

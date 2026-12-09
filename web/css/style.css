@@ -170,3 +170,6 @@ body.dropping #canvas { outline: 3px dashed var(--accent); outline-offset: -8px;
 [hidden] { display: none !important; }
 
 #st-layout.attn { color: var(--warn); cursor: help; }
+
+.status .fix { margin-left: auto; height: 22px; padding: 0 9px; font-size: 11.5px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.status .fix + .warn { margin-left: 0; }

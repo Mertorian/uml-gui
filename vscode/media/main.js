@@ -46,6 +46,9 @@
         ...s.errors.map((e) => `${where(e)}: ${e.msg}`),
         ...incWarn.map((x) => `${x.file ? base(x.file) : 'this file'}${x.line ? ':' + x.line : ''}: ${x.msg}`),
       ].join('\n');
+      const fixable = s.errors.filter((e) => e.fixable === 'chen').length;
+      $('#s-fix').hidden = !fixable;
+      $('#s-fix').textContent = `Fix ${fixable} Chen syntax issue${fixable === 1 ? '' : 's'}`;
       $('#s-inc').textContent = s.external ? `+${s.external} from ${inc && inc.files.length === 1 ? base(inc.files[0]) : `${inc ? inc.files.length : 0} includes`}${inc && inc.mode === 'plantuml' ? ' (via PlantUML)' : ''}` : '';
       $('#s-inc').title = inc ? inc.files.join('\n') : '';
       if (styledOn) refreshStyled();
@@ -162,6 +165,7 @@
   $('#b-src').onclick = () => vscode.postMessage({ type: 'showSource' });
   $('#b-export').onclick = () => vscode.postMessage({ type: 'export' });
   $('#b-styled').onclick = () => setStyled(!styledOn);
+  $('#s-fix').onclick = () => { const r = U.fixChenSyntax(current); if (r.fixed) { vscode.postMessage({ type: 'edit', text: r.code }); receive({ text: r.code }, false); } };
   paintSnap();
   paintWheel();
 

@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.0
+
+### ER diagrams
+- **Chen notation** (`@startchen`):
+  - entities (weak = double box), relationships (identifying = double diamond)
+  - nested and composite attributes (key, partial key, derived, multi-valued)
+  - cardinalities `-1-` / `-(0,N)-`, total participation `=N=`
+  - specialisation `->- d { … }` / `=>= U { … }` and subsets `-<-`
+- **Chen auto-layout, textbook style:** entities in tidy rows with the "1" side above the "N" side, each
+  relationship diamond between its two entities, long relationships in their own lane, and attributes
+  fanned out around their owner, away from its lines. No line runs through an element it doesn't belong
+  to. New attributes added to an arranged diagram fill the free space without moving anything.
+- **Dragging an entity carries its attributes** (and theirs). Drag an attribute to move just that one.
+- **Crow's foot (IE) notation:** `|o`, `||`, `}o` and `}|` arrow ends, for example `Customer ||--o{ Order`.
+  The "one" side is laid out above the "many" side.
+- The PlantUML-styled export handles both. With a PlantUML too old for `@startchen` (such as the jar
+  bundled with the PlantUML extension), it says so clearly.
+
+- **Forgiving Chen parsing:** files that mix in crow's-foot habits are still drawn as intended. That covers
+  `*key` attributes, `--` separators (attributes above them become keys) and `relationship X` without braces.
+  PlantUML itself rejects those lines, so they're marked, and a **"Fix Chen syntax"** button rewrites them
+  into valid Chen while keeping your arrangement.
+- **PlantUML view** shows PlantUML's own syntax errors with their line ("Syntax Error? on line 5"), and
+  points to the fix when there is one.
+
+### Smaller things
+- Parallel lines between the same two elements now bow apart instead of shifting their ends.
+- The layered layout (class diagrams too) reserves a lane for arrows that span several rows, so boxes no
+  longer land on top of long arrows.
+- Symbols in the middle of a line, such as the Chen subset ∪, turn with the line in PlantUML exports.
+
 ## 0.2.2
 
 ### PlantUML is found where you already have it

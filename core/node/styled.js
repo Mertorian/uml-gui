@@ -174,7 +174,9 @@ async function renderStyled(U, xmldom, source, opts = {}) {
   const expanded = await expand(U, source, opts).catch(() => null);
   const serverText = expanded && expanded.mode === 'builtin' ? expanded.text : source;
   const { svg, stderr, via } = await runPlantuml(source, opts, serverText);
-  const res = U.applyLayoutToPlantumlSvg(svg, source, { DOMParser: xmldom.DOMParser, XMLSerializer: xmldom.XMLSerializer }, expanded);
+  // on a diagram error PlantUML still draws an error image, and prints "ERROR / line / message" on stderr
+  const withError = /^\s*ERROR\s*\n\s*\d+/.test(stderr || '') ? svg.replace(/\s*$/, '') + '\n' + stderr : svg;
+  const res = U.applyLayoutToPlantumlSvg(withError, source, { DOMParser: xmldom.DOMParser, XMLSerializer: xmldom.XMLSerializer }, expanded);
   return { svg: res.svg, report: { ...res.report, via }, stderr, expanded };
 }
 

@@ -7,7 +7,7 @@
 
   const W = String.raw`[\w$À-￿]`;
   const NAME = String.raw`"[^"]+"|\([^)]+\)|:[^:]+:|[A-Za-z_$À-￿]${W}*(?:\.${W}+)*`;
-  const ARROW = String.raw`(?:<\||[<*o#x+}^])?[-.=]+(?:\[[^\]]*\])?(?:[a-z]+[-.=]+)?(?:\[[^\]]*\])?[-.=]*(?:\|>|[>*o#x+{^])?`;
+  const ARROW = String.raw`(?:\|o|\|\||\}o|\}\||<\||[<*o#x+}^])?[-.=]+(?:\[[^\]]*\])?(?:[a-z]+[-.=]+)?(?:\[[^\]]*\])?[-.=]*(?:o\||\|\||o\{|\|\{|\|>|[>*o#x+{^])?`;
 
   const REL = new RegExp(String.raw`^(${NAME})\s*(?:"([^"]*)"\s*)?(${ARROW})\s*(?:"([^"]*)"\s*)?(${NAME})\s*(?::\s*(.*))?$`);
 
@@ -22,8 +22,8 @@
   const POS = /^'\s*@pos\s+("[^"]*"|\S+)\s+(-?[\d.]+)\s+(-?[\d.]+)/;
   const PATH = /^'\s*@path\s+("[^"]*"|\S+)\s+(.*)$/;
 
-  const LEFT_HEAD = { '<': 'arrow', '<|': 'triangle', '^': 'triangle', '*': 'diamondFilled', 'o': 'diamond', '#': 'square', 'x': 'cross', '+': 'circlePlus', '}': 'crow' };
-  const RIGHT_HEAD = { '>': 'arrow', '|>': 'triangle', '^': 'triangle', '*': 'diamondFilled', 'o': 'diamond', '#': 'square', 'x': 'cross', '+': 'circlePlus', '{': 'crow' };
+  const LEFT_HEAD = { '|o': 'zeroOrOne', '||': 'exactlyOne', '}o': 'zeroOrMany', '}|': 'oneOrMany', '<': 'arrow', '<|': 'triangle', '^': 'triangle', '*': 'diamondFilled', 'o': 'diamond', '#': 'square', 'x': 'cross', '+': 'circlePlus', '}': 'crow' };
+  const RIGHT_HEAD = { 'o|': 'zeroOrOne', '||': 'exactlyOne', 'o{': 'zeroOrMany', '|{': 'oneOrMany', '>': 'arrow', '|>': 'triangle', '^': 'triangle', '*': 'diamondFilled', 'o': 'diamond', '#': 'square', 'x': 'cross', '+': 'circlePlus', '{': 'crow' };
 
   const unq = (s) => (s && s[0] === '"' ? s.slice(1, -1) : s);
 
@@ -37,7 +37,7 @@
       if (/bold|thickness/i.test(c)) out.bold = true;
       return '';
     });
-    const m = a.match(/^(<\||[<*o#x+}^])?(.*?)(\|>|[>*o#x+{^])?$/);
+    const m = a.match(/^(\|o|\|\||\}o|\}\||<\||[<*o#x+}^])?(.*?)(o\||\|\||o\{|\|\{|\|>|[>*o#x+{^])?$/);
     const mid = m[2];
     const word = mid.match(/[a-z]+/i);
     if (word) {
@@ -69,7 +69,9 @@
       nodes: [], groups: [], edges: [], errors: [],
       layout: { pos: {}, path: {}, posOrder: [] },
       opts: { lr: false, hideEmptyFields: false, hideEmptyMethods: false, hideCircle: false },
+      type: /^\s*@startchen\b/im.test(src) ? 'chen' : 'uml',
     };
+    const chenStack = []; // owners of the attributes being read: entity / relationship / composite attribute
     const byId = new Map();
     const lookup = new Map();
     const groupById = new Map();
@@ -119,6 +121,99 @@
       model.edges.push(e);
     }
 
+    /* ---------- Chen ER (@startchen) ----------
+     *   entity NAME [<<weak>>] {            relationship NAME [<<identifying>>] {
+     *     Attr [: TYPE] [<<key|partial-key|derived|multi>>] [{ …composite… }]
+     *   }
+     *   R -1- E   R =N= E (total)   R -(0,N)- E     E ->- d { A, B }   E =>= U { … }   A -<- B (subset)
+     * Ids follow PlantUML's own naming (attributes: OWNER/Attr/Sub, specialisation:
+     * "PARENT/d A, B /center"), which lets the PlantUML engine match its SVG by name. */
+    const CHEN_NAME = String.raw`"[^"]+"|[^\s"{}<>=()-][^\s"{}<>()]*?`;
+    // braces are required by PlantUML; we also accept a bare declaration or "{}" and flag it as fixable
+    const CHEN_DECL = new RegExp(String.raw`^(entity|relationship)\s+(${CHEN_NAME})(?:\s+as\s+(\S+))?\s*(?:<<\s*([\w-]+)\s*>>)?\s*(\{\s*\}|\{)?$`, 'i');
+    // crow's-foot habits that PlantUML rejects in Chen bodies, but whose meaning is clear
+    const fixable = (ln, msg) => model.errors.push({ line: ln, msg, fixable: 'chen' });
+    const CHEN_ATTR = new RegExp(String.raw`^(${CHEN_NAME})(?:\s+as\s+(\S+))?(?:\s*:\s*([^<{]+?))?\s*(?:<<\s*([\w-]+)\s*>>)?\s*(\{)?$`);
+    const CHEN_LINK = new RegExp(String.raw`^(${CHEN_NAME})\s*([-=])(\([^)]*\)|[^-=\s<>()]*)\2\s*(${CHEN_NAME})$`);
+    const CHEN_SPEC = new RegExp(String.raw`^(${CHEN_NAME})\s*([-=])>\2\s*([dU])\s*\{\s*(.*?)\s*\}$`);
+    const CHEN_SUBSET = new RegExp(String.raw`^(${CHEN_NAME})\s*([-=])([<>])\2\s*(${CHEN_NAME})$`);
+    const chenId = (raw) => (raw[0] === '"' ? raw.slice(1, -1) : raw);
+    function chenNode(id, kind, display, ln, extra) {
+      let n = byId.get(id);
+      if (!n) n = addNode(id, kind, display, ln);
+      else { n.kind = kind; n.display = display; n.line = ln; n.implicit = false; }
+      Object.assign(n, extra);
+      return n;
+    }
+    function chenRef(raw, ln) {
+      const id = lookup.get(chenId(raw)) || chenId(raw);
+      if (!byId.has(id)) { const n = addNode(id, 'chen-entity', chenId(raw), ln); n.implicit = true; }
+      return id;
+    }
+    function chenLine(t, ln) {
+      t = t.trim();
+      let m;
+      const top = chenStack[chenStack.length - 1];
+      if (t === '}') { if (chenStack.length) { chenStack.pop(); return true; } return false; }
+      if (!top && (m = t.match(CHEN_DECL))) {
+        const kind = m[1].toLowerCase() === 'entity' ? 'chen-entity' : 'chen-rel';
+        const display = chenId(m[2]);
+        const id = m[3] || display;
+        const st = (m[4] || '').toLowerCase();
+        const n = chenNode(id, kind, display, ln, { weak: kind === 'chen-entity' && st === 'weak', identifying: kind === 'chen-rel' && st === 'identifying' });
+        if (m[3]) register(display, id);
+        if (m[5] === '{') { chenStack.push(n); n.chenBlock = []; }
+        else fixable(ln, `PlantUML needs braces here: "${t.replace(/\s*\{\s*\}\s*$/, '')} {" and "}" on its own line`);
+        return true;
+      }
+      if (top && /^(--|==|\.\.|__)/.test(t)) {
+        // crow's-foot convention: what's above the separator is the key
+        for (const a of top.chenBlock || []) if (!a.derived && !a.multi && !a.partialKey) a.key = true;
+        top.chenBlock = [];
+        fixable(ln, 'Chen has no separators; mark keys with <<key>> instead (UML GUI shows the attributes above as keys)');
+        return true;
+      }
+      if (top && /^\*\s*\S/.test(t)) {
+        fixable(ln, 'PlantUML rejects "*" in Chen attributes; use <<key>> for keys');
+        t = t.replace(/^\*\s*/, '');
+      }
+      if (top && (m = t.match(CHEN_ATTR))) {
+        const display = chenId(m[1]) + (m[3] ? ` : ${m[3].trim()}` : '');
+        const id = `${top.id}/${m[2] || chenId(m[1])}${m[3] && !m[2] ? ` : ${m[3].trim()}` : ''}`;
+        const st = (m[4] || '').toLowerCase();
+        const n = chenNode(id, 'chen-attr', display, ln, {
+          owner: top.id, key: st === 'key', partialKey: st === 'partial-key', derived: st === 'derived', multi: st === 'multi',
+        });
+        addEdge({ from: id, to: top.id, attrLink: true, leftHead: null, rightHead: null, line: ln, label: null });
+        if (top.chenBlock) top.chenBlock.push(n);
+        if (m[5]) { chenStack.push(n); n.chenBlock = []; }
+        return true;
+      }
+      if (top) { model.errors.push({ line: ln, msg: 'Not understood inside ' + top.display + ': ' + t.slice(0, 50) }); return true; }
+      if ((m = t.match(CHEN_SPEC))) {
+        const parent = chenRef(m[1], ln);
+        const kids = m[4].split(',').map((x) => x.trim()).filter(Boolean);
+        const id = `${parent}/${m[3]} ${kids.join(', ')} /center`;
+        chenNode(id, 'chen-spec', m[3], ln, { spec: m[3] });
+        addEdge({ from: parent, to: id, total: m[2] === '=', leftHead: null, rightHead: null, line: ln, label: null });
+        for (const k of kids) addEdge({ from: id, to: chenRef(k, ln), subset: true, superset: id, leftHead: null, rightHead: null, line: ln, label: null });
+        return true;
+      }
+      if ((m = t.match(CHEN_SUBSET))) {
+        const a = chenRef(m[1], ln), b = chenRef(m[4], ln);
+        // "A -<- B": A is a subset of B (the cup opens toward the superset)
+        addEdge({ from: a, to: b, subset: true, superset: m[3] === '<' ? b : a, total: m[2] === '=', leftHead: null, rightHead: null, line: ln, label: null });
+        return true;
+      }
+      if ((m = t.match(CHEN_LINK))) {
+        const a = chenRef(m[1], ln), b = chenRef(m[4], ln);
+        const card = m[3] ? m[3].replace(/^\((.*)\)$/, '($1)') : null;
+        addEdge({ from: a, to: b, total: m[2] === '=', label: card || null, leftHead: null, rightHead: null, line: ln });
+        return true;
+      }
+      return false;
+    }
+
     for (let i = 0; i < lines.length; i++) {
       const rawLine = lines[i];
       const ln = i + 1;
@@ -148,6 +243,8 @@
         else if (skip.brace) { /* count braces */ if (t.endsWith('{')) skip.depth++; if (t === '}') { if (--skip.depth === 0) skip = null; } }
         continue;
       }
+
+      if (model.type === 'chen' && chenLine(t, ln)) continue;
 
       // inside class body
       const top = stack[stack.length - 1];
@@ -401,6 +498,54 @@
     return m;
   }
 
+  /* Rewrite the Chen habits we tolerate into syntax PlantUML accepts:
+   *   "*attr"                 -> "attr" (keys above a "--" become "attr <<key>>")
+   *   "--" / "==" separators  -> removed
+   *   "relationship R" / "entity E {}"  -> "relationship R {" + "}"
+   * Element ids don't change, so saved positions survive. Returns { code, fixed }. */
+  function fixChenSyntax(code) {
+    const lines = code.replace(/\r/g, '').split('\n');
+    const out = [];
+    let inChen = false, fixed = 0;
+    const isSep = (t) => /^(--|==|\.\.|__)/.test(t);
+    for (let i = 0; i < lines.length;) {
+      const raw = lines[i], t = raw.trim(), indent = raw.match(/^\s*/)[0];
+      if (/^@startchen\b/i.test(t)) inChen = true;
+      if (/^@endchen\b/i.test(t)) inChen = false;
+      if (!inChen || t.startsWith("'")) { out.push(raw); i++; continue; }
+      if (/^(entity|relationship)\b/i.test(t) && !/\{$/.test(t)) {          // bare or "{}" on one line
+        out.push(indent + t.replace(/\s*\{\s*\}\s*$/, '') + ' {', indent + '}');
+        fixed++; i++; continue;
+      }
+      if (/^(entity|relationship)\b.*\{$/i.test(t)) {
+        out.push(raw); i++;
+        const body = [];
+        for (let depth = 1; i < lines.length; i++) {
+          const tt = lines[i].trim();
+          if (tt === '}' && --depth === 0) break;
+          body.push({ raw: lines[i], t: tt, depth });
+          if (tt.endsWith('{')) depth++;
+        }
+        const sep = body.findIndex((x) => x.depth === 1 && isSep(x.t));
+        body.forEach((x, k) => {
+          if (x.depth === 1 && isSep(x.t)) { fixed++; return; }
+          let L = x.raw;
+          if (/^\s*\*\s*\S/.test(L)) { L = L.replace(/^(\s*)\*\s*/, '$1'); fixed++; }
+          const isAttr = L.trim() && L.trim() !== '}' && !L.trim().startsWith("'");
+          if (sep >= 0 && k < sep && x.depth === 1 && isAttr && !/<<[^>]*>>/.test(L)) {
+            L = L.replace(/\s*(\{)?\s*$/, (mm, b) => ` <<key>>${b ? ' {' : ''}`);
+          }
+          out.push(L);
+        });
+        if (i < lines.length) { out.push(lines[i]); i++; }
+        continue;
+      }
+      out.push(raw); i++;
+    }
+    return { code: out.join('\n'), fixed };
+  }
+
+  U.fixChenSyntax = fixChenSyntax;
   U.parse = parse;
   U.parseDiagram = parseDiagram;
   U.readLayout = readLayout;

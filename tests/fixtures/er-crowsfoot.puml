@@ -1,0 +1,44 @@
+@startuml
+' ER diagram in Information Engineering (crow's foot) notation
+hide circle
+skinparam linetype ortho
+
+entity Customer {
+  *id : number <<generated>>
+  --
+  *name : text
+  email : text
+}
+
+entity Order {
+  *id : number <<generated>>
+  --
+  *customer_id : number <<FK>>
+  placed_at : date
+}
+
+entity OrderLine {
+  *order_id : number <<FK>>
+  *product_id : number <<FK>>
+  --
+  qty : number
+}
+
+entity Product {
+  *id : number <<generated>>
+  --
+  *name : text
+  price : number
+}
+
+entity Address {
+  *id : number
+  --
+  street : text
+}
+
+Customer ||--o{ Order : places
+Order ||--|{ OrderLine : contains
+Product ||--o{ OrderLine : "appears in"
+Customer |o..o| Address
+@enduml
