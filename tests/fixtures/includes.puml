@@ -2,7 +2,7 @@
 !include inc/shared.puml
 !include inc/shared.puml
 !includesub inc/shared.puml!ENUMS
-!include inc/multi.puml!SECOND
+!include inc/multi.puml
 !include styles.iuml
 !ifdef ENTITY
 ENTITY(Invoice)

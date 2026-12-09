@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.2
+
+### PlantUML is found where you already have it
+- **PlantUML view** and the styled export now also find the `plantuml.jar` **bundled with the PlantUML
+  extension** (jebbs.plantuml and forks), and read its settings: `plantuml.jar`, `plantuml.java`,
+  `plantuml.commandArgs`, `plantuml.jarArgs` and `plantuml.includepaths`. No `plantuml` on PATH needed.
+- Falls back to `$JAVA_HOME` when `java` isn't on PATH.
+- New settings: `umlgui.java`, and `umlgui.plantumlServer`, an optional PlantUML server used only when no
+  local PlantUML works. Server rendering configured in the PlantUML extension is respected too.
+- When PlantUML can't be started, the preview lists every place it looked and why each one failed, with
+  a button to the settings. Details also go to the "UML GUI" output channel.
+- The preview shows which PlantUML it used.
+
+### Older PlantUML versions
+- Works with PlantUML 1.2022–1.2024 (the jars the PlantUML extensions bundle), which tag their SVG
+  differently from newer releases. Tested with 1.2022.14, 1.2024.3 and 1.2026.8.
+- Exported SVGs from those versions are now valid UTF-8 files. They used to declare us-ascii.
+- Titles are positioned correctly with older versions.
+
+### Includes
+- Diagram selectors (`!include file!1`, `file!ID`) now pick the right diagram, as documented and as PlantUML
+  1.2024 does.
+
 ## 0.2.1
 
 - README: install instructions for VSCodium and other Open VSX editors, and for VS Code (install the

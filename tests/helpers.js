@@ -19,11 +19,13 @@ function examples() {
   return window.U.EXAMPLES;
 }
 
+// UMLGUI_TEST_PLANTUML="java -jar /path/plantuml.jar" runs the PlantUML tests against another version
+const PUML = (process.env.UMLGUI_TEST_PLANTUML || 'plantuml').split(/\s+/);
 let plantumlOk;
 function hasPlantuml() {
   if (plantumlOk === undefined) {
-    const r = spawnSync('plantuml', ['-version'], { encoding: 'utf8' });
-    plantumlOk = !r.error && r.status === 0;
+    const r = spawnSync(PUML[0], [...PUML.slice(1), '-version'], { encoding: 'utf8' });
+    plantumlOk = !r.error && /PlantUML version/i.test(r.stdout || '');   // old jars exit non-zero here
   }
   return plantumlOk;
 }
@@ -34,7 +36,7 @@ function expandFixture(name, text = fixture(name)) {
   return U.needsPreprocess(text) ? U.preprocess(text, { read: node.fileReader({ includePaths }), mainPath }) : null;
 }
 function plantumlSvg(source) {
-  const r = spawnSync('plantuml', ['-pipe', '-tsvg', '-charset', 'UTF-8'], {
+  const r = spawnSync(PUML[0], [...PUML.slice(1), '-pipe', '-tsvg', '-charset', 'UTF-8'], {
     input: source, encoding: 'utf8', maxBuffer: 1 << 26, cwd: fixtureDir,
     env: { ...process.env, JAVA_TOOL_OPTIONS: `-Djava.awt.headless=true -Dplantuml.include.path=${includePaths.join(path.delimiter)}` },
   });

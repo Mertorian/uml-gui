@@ -1,6 +1,7 @@
 /* Post-processor for REAL PlantUML output.
  *
- * PlantUML (>= ~1.2023) tags its SVG: every element is <g class="entity" data-qualified-name=…
+ * PlantUML (>= ~1.2025) tags its SVG: every element is <g class="entity" data-qualified-name=…
+ * (older versions, 1.2022–1.2024, use <g id="elem_X">; see normalizeLegacy)
  * data-source-line=…>, every package <g class="cluster">, every arrow <g class="link"
  * data-entity-1=… data-entity-2=…>. We let PlantUML draw everything (themes, skinparams, fonts),
  * then move each entity to its saved ' @pos, stretch packages around their contents and
@@ -179,6 +180,52 @@
     return pts.length > 1 ? polyMid(pts) : pts[0] || [0, 0];
   }
 
+  /* PlantUML before ~1.2025 tags its SVG differently: <g id="elem_Name">, <g id="cluster_Name">,
+   * <g id="link_From_To"> (short names, no source lines). Bundled jars in the popular VS Code
+   * PlantUML extensions are that old, so rewrite those groups into the current attributes. */
+  function normalizeLegacy(all, doc) {
+    const elems = all.filter((g) => /^elem_/.test(g.getAttribute('id') || ''));
+    if (!elems.length || all.some((g) => cls(g).includes('entity'))) return false;
+    // the title is bare bold text ahead of the first element group: wrap it so it can be moved
+    const root = elems[0].parentNode;
+    const lead = [];
+    for (const k of els(root)) { if (k.tagName === 'g') break; if (k.tagName === 'text' && k.getAttribute('font-weight') === 'bold') lead.push(k); }
+    if (lead.length) {
+      const tg = doc.createElementNS('http://www.w3.org/2000/svg', 'g');
+      tg.setAttribute('class', 'title');
+      root.insertBefore(tg, lead[0]);
+      for (const t of lead) tg.appendChild(t);
+      all.push(tg);
+    }
+    const names = new Set();
+    for (const g of elems) {
+      const name = g.getAttribute('id').slice(5);
+      names.add(name);
+      g.setAttribute('class', 'entity');
+      g.setAttribute('data-qualified-name', name);
+    }
+    for (const g of all) {
+      const id = g.getAttribute('id') || '';
+      if (/^cluster_/.test(id)) {
+        g.setAttribute('class', 'cluster');
+        g.setAttribute('data-qualified-name', id.slice(8));
+      } else if (/^link_/.test(id)) {
+        // names may contain "_": find the split where both halves are known elements
+        const rest = id.slice(5);
+        for (let i = rest.indexOf('_'); i > 0; i = rest.indexOf('_', i + 1)) {
+          const a = rest.slice(0, i), b = rest.slice(i + 1);
+          if (names.has(a) && names.has(b)) {
+            g.setAttribute('class', 'link');
+            g.setAttribute('data-entity-1', 'elem_' + a);
+            g.setAttribute('data-entity-2', 'elem_' + b);
+            break;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
   // ---------- main ----------
   function applyLayoutToPlantumlSvg(svgText, source, env, expanded) {
     const model = U.parseDiagram(source, expanded);
@@ -188,6 +235,7 @@
     const doc = new env.DOMParser().parseFromString(svgText, 'image/svg+xml');
     const svg = doc.documentElement;
     const all = descendants(svg).filter((e) => e.tagName === 'g');
+    if (normalizeLegacy(all, doc)) report.format = 'legacy';
     const entities = all.filter((g) => cls(g).includes('entity'));
     const clusters = all.filter((g) => cls(g).includes('cluster'));
     const links = all.filter((g) => cls(g).includes('link'));
@@ -200,14 +248,23 @@
     // match PlantUML entities to our nodes
     const ent = new Map(); // svg id -> info
     const used = new Set();
+    if (!entities.length) {
+      report.error = 'This PlantUML version does not tag its SVG output, so the layout can\'t be applied (needs PlantUML 1.2022 or newer).';
+      return { svg: svgText, report };
+    }
+    // anonymous notes ("GMN<n>" in PlantUML, note@X in our model) pair up in declaration order
+    const anonNotes = model.nodes.filter((n) => n.kind === 'note' && /^note[@\d]/.test(n.id));
     for (const g of entities) {
       const qn = g.getAttribute('data-qualified-name') || '';
-      const line = +g.getAttribute('data-source-line') + 1;
+      const line = g.hasAttribute('data-source-line') ? +g.getAttribute('data-source-line') + 1 : NaN;
       let node = model.nodes.find((n) => n.kind !== 'note' && (n.id === qn || qn.endsWith('.' + n.id)) && (n.line === line || n.implicit))
         || model.nodes.find((n) => n.id === qn || qn.endsWith('.' + n.id))
         || model.nodes.find((n) => n.kind !== 'note' && !used.has(n.id) && (n.display === qn || qn.endsWith('.' + n.display)))
         || model.nodes.find((n) => n.kind !== 'note' && !used.has(n.id) && n.line === line)
-        || model.nodes.find((n) => n.kind === 'note' && !used.has(n.id) && (n.line === line || n.line === line - 1));
+        // legacy SVG drops namespaces: "Billing.Service" is tagged as just "Service"
+        || model.nodes.find((n) => n.kind !== 'note' && !used.has(n.id) && n.id.endsWith('.' + qn))
+        || model.nodes.find((n) => n.kind === 'note' && !used.has(n.id) && (n.line === line || n.line === line - 1))
+        || (/^GMN\d+$/.test(qn) ? anonNotes.find((n) => !used.has(n.id)) : null);
       if (node) used.add(node.id);
       const kids = descendants(g);
       const isNote = node && node.kind === 'note';
@@ -217,8 +274,10 @@
       if (isNote) box = { x0: box.x0 - 6, y0: box.y0 - 6, x1: box.x1 + 6, y1: box.y1 + 4 };
       const first = kids[0];
       box.ellipse = !!first && first.tagName === 'ellipse' && num(first, 'rx') > 20;
-      ent.set(g.getAttribute('id'), { g, qn, node, box, newBox: box, kids, isNote });
-      if (!node) report.unmatched.push(qn);
+      // old PlantUML draws an arrow to a package as a small stand-in element named like the package
+      const groupProxy = !node && (model.groupById.has(qn) ? qn : null);
+      ent.set(g.getAttribute('id'), { g, qn, node, box, newBox: box, kids, isNote, groupProxy });
+      if (!node && !groupProxy) report.unmatched.push(qn);
     }
 
     // scale our coordinates to PlantUML's (its boxes are usually a bit larger)
@@ -281,7 +340,12 @@
     // stretch clusters around their (moved) contents, keeping their original insets
     for (const g of clusters) {
       const qn = g.getAttribute('data-qualified-name') || '';
-      const members = [...ent.values()].filter((e) => e.qn.startsWith(qn + '.'));
+      const gid = model.groupById.has(qn) ? qn : qn.split('.').pop();
+      const inGroup = (node) => {
+        for (let p = node && node.group; p != null; p = (model.groupById.get(p) || {}).parent) if (p === gid) return true;
+        return false;
+      };
+      const members = [...ent.values()].filter((e) => e.qn.startsWith(qn + '.') || inGroup(e.node));
       if (!members.length) continue;
       const kids = descendants(g);
       const ob = boxOfEls(kids);
@@ -296,7 +360,20 @@
       for (const k of kids) mapElement(k, f);
     }
 
+    // package stand-ins sit centred on their (resized) package's top edge
+    for (const e of ent.values()) {
+      if (!e.groupProxy) continue;
+      const cg = clusters.find((g) => { const q = g.getAttribute('data-qualified-name') || ''; return q === e.groupProxy || q.split('.').pop() === e.groupProxy; });
+      const cb = cg && boxOfEls(descendants(cg));
+      if (!cb) continue;
+      const c = center(e.box);
+      const dx = (cb.x0 + cb.x1) / 2 - c[0], dy = cb.y0 - (e.box.y1 - e.box.y0) / 2 - 6 - c[1];
+      e.dx = dx; e.dy = dy; e.newBox = shift(e.box, dx, dy);
+      addTransform(e.g, `translate(${r2(dx)} ${r2(dy)})`);
+    }
+
     // re-route links
+    const pairSeen = new Map();
     for (const g of links) {
       const e1 = ent.get(g.getAttribute('data-entity-1')), e2 = ent.get(g.getAttribute('data-entity-2'));
       if (!e1 || !e2) continue;
@@ -313,9 +390,16 @@
       const [bs, be] = forward ? [e1, e2] : [e2, e1]; // entity at path start / end
 
       // our edge (for bend points)
-      const line = +g.getAttribute('data-source-line') + 1;
+      const line = g.hasAttribute('data-source-line') ? +g.getAttribute('data-source-line') + 1 : NaN;
       const ids = [e1.node && e1.node.id, e2.node && e2.node.id];
-      const edge = model.edges.find((x) => x.line === line && ids.includes(x.from) && ids.includes(x.to));
+      const between = (x) => ids.includes(x.from) && ids.includes(x.to) && !x.noteLink && !x.hidden;
+      let edge = model.edges.find((x) => x.line === line && between(x));
+      if (!edge) {
+        const pk = ids.slice().sort().join('\u0000');
+        const k = pairSeen.get(pk) || 0;
+        pairSeen.set(pk, k + 1);
+        edge = model.edges.filter(between)[k];
+      }
       let wps = edge && lay.paths.get(edge.key) ? lay.paths.get(edge.key).map((p) => [p[0] * scale, p[1] * scale]) : [];
       if (edge && bs.node && edge.from !== bs.node.id) wps = wps.slice().reverse();
 
@@ -396,7 +480,10 @@
     report.scale = Math.round(scale * 100) / 100;
     report.renamed = lay.renamed;
     report.orphans = lay.orphans;
-    return { svg: new env.XMLSerializer().serializeToString(doc), report };
+    // the serializer writes UTF-8 text, so the XML declaration must say so (old PlantUML says us-ascii)
+    let out = new env.XMLSerializer().serializeToString(doc);
+    out = out.replace(/^(<\?xml[^>]*?encoding=)(["'])[^"']*\2/, '$1$2UTF-8$2');
+    return { svg: out, report };
   }
 
   U.applyLayoutToPlantumlSvg = applyLayoutToPlantumlSvg;

@@ -92,8 +92,28 @@
       case 'cursor': if (!pending) canvas.selectLine(m.line); break;
       case 'styled': {
         const msg = $('#styled-msg');
-        if (m.error) { msg.textContent = m.error; break; }
-        msg.textContent = m.report && m.report.unmatched && m.report.unmatched.length ? `Not placed: ${m.report.unmatched.join(', ')}` : '';
+        if (m.error) {
+          msg.textContent = '';
+          const box = document.createElement('div');
+          box.className = 'styled-error';
+          const lines = m.error.split('\n');
+          const h = document.createElement('strong'); h.textContent = lines[0];
+          const pre = document.createElement('div'); pre.className = 'tried'; pre.textContent = lines.slice(1).join('\n');
+          const help = document.createElement('p');
+          help.textContent = m.notFound
+            ? 'Install the PlantUML extension (it bundles plantuml.jar) plus Java, or point UML GUI at PlantUML in the settings. A PlantUML server can be configured as a fallback.'
+            : '';
+          const btn = document.createElement('button'); btn.textContent = 'Open UML GUI settings'; btn.onclick = () => vscode.postMessage({ type: 'openSettings' });
+          box.append(h, pre, help, btn);
+          $('#styled-inner').replaceChildren(box);
+          break;
+        }
+        const r = m.report || {};
+        const notes = [];
+        if (r.error) notes.push(r.error);
+        if (r.unmatched && r.unmatched.length) notes.push(`Not placed: ${r.unmatched.join(', ')}`);
+        if (r.via) notes.push(`Rendered with ${r.via}${r.format === 'legacy' ? ' (older SVG format)' : ''}`);
+        msg.textContent = notes.join(' · ');
         const img = new Image();
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(m.svg);
         img.alt = 'PlantUML-styled preview';

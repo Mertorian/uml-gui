@@ -32,10 +32,14 @@ test('!include repeats (like PlantUML), !include_once does not', () => {
   assert.deepEqual(lines(pre('!include_once x.puml\n!include_once x.puml', files)), ['class X']);
 });
 
-test('diagram selectors are ignored like PlantUML does, with a warning', () => {
-  const r = pre('!include m.puml!1', { '/m.puml': '@startuml\nclass One\n@enduml\n@startuml\nclass Two\n@enduml' });
-  assert.deepEqual(lines(r), ['class One']);
-  assert.match(r.warnings[0].msg, /ignores the diagram selector/);
+test('diagram selectors pick a diagram by index or id (documented behaviour, PlantUML 1.2024)', () => {
+  const files = { '/m.puml': '@startuml\nclass One\n@enduml\n@startuml(id=TWO)\nclass Two\n@enduml' };
+  assert.deepEqual(lines(pre('!include m.puml!1', files)), ['class Two']);
+  assert.deepEqual(lines(pre('!include m.puml!TWO', files)), ['class Two']);
+  assert.deepEqual(lines(pre('!include m.puml', files)), ['class One']);
+  const missing = pre('!include m.puml!NOPE', files);
+  assert.deepEqual(lines(missing), []);
+  assert.match(missing.warnings[0].msg, /no diagram "NOPE"/);
 });
 
 test('!includesub takes only the named block', () => {

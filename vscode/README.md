@@ -46,8 +46,22 @@ are saved in the file you're editing. Double-click an included box to open its f
 included file show up immediately. Macros and variables are expanded. Procedures, the standard library
 (C4 and others) and other advanced preprocessor features are expanded through PlantUML when it's installed.
 
+## PlantUML
+
+**PlantUML view** and the styled export need PlantUML, which runs on Java. UML GUI finds it in the following order:
+1. the UML GUI settings below,
+2. the PlantUML extension's own settings (`plantuml.jar`, `plantuml.java`, `plantuml.includepaths`),
+3. `plantuml` on your PATH,
+4. the `plantuml.jar` that comes **bundled with the PlantUML extension** (jebbs.plantuml and forks).
+
+So if you already use the PlantUML extension's preview with local rendering, UML GUI works without any
+setup. If nothing is found, the preview lists what was tried and why each attempt failed. A PlantUML server is
+only used if you configure one (here, or by setting the PlantUML extension to server rendering).
+
 ## Settings
 
 * `umlgui.plantumlCommand`: for example `plantuml` or `java -jar /opt/plantuml.jar`
 * `umlgui.plantumlJar`: path to `plantuml.jar` (used with `java -jar`)
+* `umlgui.java`: Java executable (default: the PlantUML extension's `plantuml.java`, then `java`, then `$JAVA_HOME`)
+* `umlgui.plantumlServer`: PlantUML server URL, used only if no local PlantUML works
 * `umlgui.includePaths`: extra folders to search for `!include` files

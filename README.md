@@ -93,9 +93,9 @@ file (even unsaved) updates the canvas.
 runs `plantuml -preproc` when PlantUML is installed. The web app can't read other files, so it shows
 includes as warnings.
 
-Matches PlantUML 1.2026: a plain `!include` of the same file twice includes it twice, and diagram
-selectors (`file!1`, `file!ID`) are ignored in favour of the first diagram. UML GUI shows a warning
-instead of guessing differently from what PlantUML renders.
+A plain `!include` of the same file twice includes it twice, like PlantUML; use `!include_once` to
+avoid that. Diagram selectors (`file!1`, `file!ID`) pick a diagram as documented, which is how PlantUML
+1.2024 behaves. PlantUML 1.2026 ignores them.
 
 ## Renaming things
 
@@ -138,9 +138,11 @@ node cli/bin/umlgui.js render diagram.puml -e native             # UML GUI rende
 node cli/bin/umlgui.js info diagram.puml                         # what got parsed / pinned
 ```
 
-The PlantUML engine needs PlantUML ≥ 1.2023 (it relies on the `data-qualified-name` /
-`data-entity-1` tags in PlantUML's SVG). Set `--plantuml "java -jar /path/plantuml.jar"`,
-`--jar`, or `$PLANTUML_CMD` / `$PLANTUML_JAR` if `plantuml` isn't on PATH.
+The PlantUML engine works with PlantUML 1.2022 and newer. It understands both the current SVG tagging
+and the older one used by the `plantuml.jar` bundled with the popular VS Code PlantUML extensions.
+PlantUML is looked for in this order: `--plantuml`/`--jar` (or `$PLANTUML_CMD`/`$PLANTUML_JAR`),
+`plantuml` on PATH, then the `plantuml.jar` bundled with a PlantUML extension in VS Code, VSCodium or
+Cursor. `--server <url>` adds a PlantUML server as a last resort; your diagram text is sent there.
 
 ## Canvas controls
 

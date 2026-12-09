@@ -3,7 +3,7 @@
  *   U.preprocess(mainText, { read(target, fromPath) -> {path, text} | null, mainPath })
  *     -> { text, map: [{file, line}], files: [path], warnings: [{file, line, msg}], needsPlantuml }
  *
- * Handles !include / !include_once / !include_many (first diagram of the file, like PlantUML),
+ * Handles !include / !include_once / !include_many (with file!N / file!ID diagram selectors),
  * !includesub file!NAME with !startsub/!endsub, !define (plain and function-like), !definelong,
  * !undef, !$var = value, !ifdef / !ifndef / !else / !endif.
  *
@@ -186,10 +186,13 @@
             // matches PlantUML 1.2026: !include and !include_many include every time; !include_once once
             if (kind === 'include_once' && included.has(got.path)) continue;
             included.add(got.path);
-            // PlantUML (checked with 1.2026.8) ignores "file!N" / "file!ID" selectors and always takes the
-            // first diagram, so we do too, or the canvas would disagree with the export
-            if (selector != null) warnings.push({ file, line, msg: `PlantUML ignores the diagram selector "!${selector}"; using the first diagram in ${target}` });
-            body = diagramBlocks(got.text)[0].lines;
+            // "file!N" (0-based index) or "file!ID" (@startuml(id=ID)) picks a diagram, as documented and as
+            // PlantUML 1.2024 does. (1.2026.8 ignores selectors and always takes the first diagram.)
+            const blocks = diagramBlocks(got.text);
+            let b = blocks[0];
+            if (selector != null) b = /^\d+$/.test(selector) ? blocks[+selector] : blocks.find((x) => x.id === selector);
+            if (!b) { warnings.push({ file, line, msg: `no diagram "${selector}" in ${target}` }); continue; }
+            body = b.lines;
           }
           run(body, got.path, depth + 1);
           continue;

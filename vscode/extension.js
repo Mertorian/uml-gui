@@ -6,6 +6,9 @@ const xmldom = require('./lib/xmldom');
 const { renderStyled, expand, fileReader } = require('./lib/styled.js');
 
 const VIEW_TYPE = 'umlgui.layoutEditor';
+let channel = null;
+const output = () => (channel = channel || vscode.window.createOutputChannel('UML GUI'));
+const log = (msg) => output().appendLine(`[${new Date().toLocaleTimeString()}] ${msg}`);
 const panels = new Map(); // document uri -> Set<WebviewPanel>
 let activePanelDoc = null;
 
@@ -51,14 +54,46 @@ async function replaceText(doc, next) {
   return vscode.workspace.applyEdit(edit);
 }
 
+/* PlantUML jars shipped inside installed PlantUML extensions (jebbs.plantuml bundles one, forks too).
+ * jebbs first; within the same publisher, newer extension versions first. */
+function bundledJars() {
+  const fs = require('fs');
+  const found = [];
+  for (const ext of vscode.extensions.all) {
+    if (ext.id === 'mertorian.uml-gui') continue;
+    const conf = [].concat((ext.packageJSON.contributes || {}).configuration || []);
+    const looksLikePlantuml = /plantuml/i.test(ext.id) || conf.some((c) => c && c.properties && c.properties['plantuml.jar']);
+    if (!looksLikePlantuml) continue;
+    const jar = path.join(ext.extensionPath, 'plantuml.jar');
+    if (fs.existsSync(jar)) found.push({ id: ext.id, version: ext.packageJSON.version || '0', jar });
+  }
+  const rank = (x) => (x.id === 'jebbs.plantuml' ? 0 : 1);
+  return found.sort((a, b) => rank(a) - rank(b) || b.version.localeCompare(a.version, undefined, { numeric: true }));
+}
+
 function plantumlOpts(doc) {
   const cfg = vscode.workspace.getConfiguration('umlgui', doc.uri);
+  const pcfg = vscode.workspace.getConfiguration('plantuml', doc.uri);   // the PlantUML extension's settings
   const isFile = doc.uri.scheme === 'file';
   const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
-  const includePaths = (cfg.get('includePaths') || []).map((p) => (path.isAbsolute(p) || !folder ? p : path.join(folder.uri.fsPath, p)));
+  const abs = (p) => (path.isAbsolute(p) || !folder ? p : path.join(folder.uri.fsPath, p));
+  const includePaths = [...(cfg.get('includePaths') || []), ...(pcfg.get('includepaths') || [])].map(abs);
+  // reuse the PlantUML extension's Java setup: java path, JVM args, jar args, custom jar
+  const java = cfg.get('java') || pcfg.get('java') || 'java';
+  const javaArgs = pcfg.get('commandArgs') || [];
+  const jarArgs = pcfg.get('jarArgs') || [];
+  const viaJava = (label, jar) => ({ label, jar, cmd: [java, ...javaArgs, '-jar', jar, ...jarArgs] });
+  const preferred = pcfg.get('jar') ? [viaJava('PlantUML extension › Jar', abs(pcfg.get('jar')))] : [];
+  const fallback = bundledJars().map((b) => viaJava(`plantuml.jar bundled with ${b.id}`, b.jar));
+  // a server is only ever used when the user configured one (here, or the PlantUML extension's server mode)
+  const server = cfg.get('plantumlServer') || (pcfg.get('render') === 'PlantUMLServer' ? pcfg.get('server') || '' : '');
   return {
     command: cfg.get('plantumlCommand') || '',
-    jar: cfg.get('plantumlJar') || '',
+    jar: cfg.get('plantumlJar') ? abs(cfg.get('plantumlJar')) : '',
+    java,
+    preferred,
+    fallback,
+    server,
     cwd: isFile ? path.dirname(doc.uri.fsPath) : undefined,
     mainPath: isFile ? doc.uri.fsPath : undefined,
     includePaths,
@@ -106,6 +141,8 @@ async function exportFlow(doc, engine) {
     if (engine === 'plantuml') {
       const r = await styledSvg(doc);
       svg = r.svg;
+      log(`exported with ${r.report.via || 'PlantUML'}${r.report.format === 'legacy' ? ' (older SVG format)' : ''}`);
+      if (r.report.error) vscode.window.showWarningMessage(`UML GUI: ${r.report.error}`);
       if (r.report.unmatched && r.report.unmatched.length) {
         vscode.window.showWarningMessage(`UML GUI: couldn't place ${r.report.unmatched.length} PlantUML element(s): ${r.report.unmatched.slice(0, 5).join(', ')}`);
       }
@@ -115,7 +152,11 @@ async function exportFlow(doc, engine) {
     const pick = await vscode.window.showInformationMessage(`Exported ${path.basename(target.fsPath)}`, 'Open');
     if (pick === 'Open') vscode.commands.executeCommand('vscode.open', target);
   } catch (e) {
-    vscode.window.showErrorMessage('UML GUI export failed: ' + e.message);
+    log(e.message);
+    const first = e.message.split('\n')[0];
+    const pick = await vscode.window.showErrorMessage(`UML GUI export failed: ${first}`, ...(e.notFound ? ['Open Settings'] : []), 'Show Details');
+    if (pick === 'Open Settings') vscode.commands.executeCommand('workbench.action.openSettings', '@ext:mertorian.uml-gui');
+    if (pick === 'Show Details') output().show(true);
   }
 }
 
@@ -214,9 +255,10 @@ class LayoutEditorProvider {
             try {
               const r = await styledSvg(doc);
               post({ type: 'styled', svg: r.svg, report: r.report });
-            } catch (e) { post({ type: 'styled', error: e.message }); }
+            } catch (e) { log(e.message); post({ type: 'styled', error: e.message, notFound: !!e.notFound }); }
             break;
           }
+          case 'openSettings': vscode.commands.executeCommand('workbench.action.openSettings', '@ext:mertorian.uml-gui'); break;
           case 'uiState': this.context.workspaceState.update('umlgui.ui', m.state); break;
           default: break;
         }
@@ -272,4 +314,4 @@ function html(webview, media) {
 }
 
 function deactivate() {}
-module.exports = { activate, deactivate, _html: html };
+module.exports = { activate, deactivate, _html: html, _plantumlOpts: plantumlOpts };

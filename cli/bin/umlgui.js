@@ -23,8 +23,12 @@ Render options:
       --plantuml <cmd>     PlantUML command (default: $PLANTUML_CMD or "plantuml")
       --jar <path>         use "java -jar <path>" (or set $PLANTUML_JAR)
   -I, --include-path <dir> extra folder to search for !include files (repeatable)
+      --server <url>       PlantUML server to use if no local PlantUML works (sends the diagram there)
       --stdout             write to stdout instead of a file
   -q, --quiet              no progress output
+
+PlantUML is looked for in: --plantuml/--jar, $PLANTUML_CMD/$PLANTUML_JAR, \`plantuml\` on PATH,
+then plantuml.jar bundled with a PlantUML extension in VS Code / VSCodium / Cursor.
 `;
 
 function parseArgs(argv) {
@@ -40,6 +44,7 @@ function parseArgs(argv) {
       case '--scale': a.scale = +v(); break;
       case '--plantuml': a.plantuml = v(); break;
       case '--jar': a.jar = v(); break;
+      case '--server': a.server = v(); break;
       case '-I': case '--include-path': (a.include = a.include || []).push(v()); break;
       case '--stdout': a.stdout = true; break;
       case '-q': case '--quiet': a.quiet = true; break;
@@ -48,6 +53,21 @@ function parseArgs(argv) {
     }
   }
   return a;
+}
+
+// last resort: plantuml.jar bundled with a PlantUML extension in VS Code / VSCodium / Cursor
+function editorJars() {
+  const home = require('os').homedir();
+  const out = [];
+  for (const dir of ['.vscode', '.vscode-oss', '.cursor', '.windsurf'].map((d) => path.join(home, d, 'extensions'))) {
+    let names = [];
+    try { names = fs.readdirSync(dir); } catch (_) { continue; }
+    for (const n of names.filter((x) => /plantuml/i.test(x)).sort().reverse()) {
+      const jar = path.join(dir, n, 'plantuml.jar');
+      if (fs.existsSync(jar)) out.push({ label: `plantuml.jar bundled with ${n} (${path.basename(path.dirname(dir))})`, jar, cmd: ['java', '-jar', jar] });
+    }
+  }
+  return out.sort((x, y) => Number(!/jebbs/.test(x.label)) - Number(!/jebbs/.test(y.label)));
 }
 
 function die(msg) { process.stderr.write(`umlgui: ${msg}\n`); process.exit(1); }
@@ -77,7 +97,7 @@ async function render(file, a, multi) {
   let format = a.format || (a.out && !multi && /\.png$/i.test(a.out) ? 'png' : 'svg');
   let svg, report;
   const includePaths = (a.include || []).map((p) => path.resolve(p));
-  const popts = { command: a.plantuml, jar: a.jar, cwd: path.dirname(path.resolve(file)), mainPath: path.resolve(file), includePaths };
+  const popts = { command: a.plantuml, jar: a.jar, cwd: path.dirname(path.resolve(file)), mainPath: path.resolve(file), includePaths, fallback: editorJars(), server: a.server };
   if (a.engine === 'native') svg = await nativeSvg(source, a.theme, popts);
   else if (a.engine === 'plantuml') {
     const r = await renderStyled(U, require('@xmldom/xmldom'), source, popts);
@@ -97,7 +117,8 @@ async function render(file, a, multi) {
   if (!a.quiet) {
     let note = '';
     if (report) {
-      note = report.note ? ` (${report.note})` : ` (${report.moved} placed, ${report.links} links re-routed)`;
+      note = report.note ? ` (${report.note})` : ` (${report.moved} placed, ${report.links} links re-routed${report.via ? `, via ${report.via}` : ''})`;
+      if (report.error) note += `\n  ! ${report.error}`;
       if (report.unmatched && report.unmatched.length) note += `\n  ! not placed: ${report.unmatched.join(', ')}`;
     }
     process.stderr.write(`${file} -> ${out}${note}\n`);

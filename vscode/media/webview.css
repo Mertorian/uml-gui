@@ -50,3 +50,9 @@ button.toggle[aria-pressed="true"] {
 }
 .status .warn { color: var(--vscode-editorWarning-foreground); cursor: help; }
 @media (max-width: 520px) { .status .hint { display: none; } }
+
+.styled-error { max-width: 640px; margin: 24px auto; padding: 16px 18px; border-radius: 6px;
+  background: #fff4f4; border: 1px solid #e5b4b4; color: #4a1c1c; font-size: 13px; line-height: 1.5; }
+.styled-error .tried { white-space: pre-wrap; margin: 8px 0; font-family: var(--vscode-editor-font-family, monospace); font-size: 12px; }
+.styled-error p { margin: 8px 0 12px; }
+.styled-error button { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }

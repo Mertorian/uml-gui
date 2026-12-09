@@ -10,7 +10,7 @@ package "Domain" {
   }
 
   class Customer {
-    -address : Doener
+    -address : String
     +placeOrder(cart : Cart) : Order
   }
 
@@ -63,13 +63,13 @@ note right of Order
 end note
 
 ' ── layout (UML GUI · drag boxes in the GUI to update; PlantUML ignores these) ──
-' @pos User -90 -112
+' @pos User -90 -130
 ' @pos Customer -460 -130
-' @pos Admin -90 72
-' @pos Order -466 37
-' @pos OrderLine -498 294
-' @pos OrderStatus -307 303
-' @pos Product -593 514
-' @pos Searchable -345 520
-' @pos note@Order -198 245
+' @pos Admin -90 37
+' @pos Order -460 37
+' @pos OrderLine -460 178
+' @pos OrderStatus -240 160
+' @pos Product -460 360
+' @pos Searchable -212 366
+' @pos note@Order -268 37
 @enduml
